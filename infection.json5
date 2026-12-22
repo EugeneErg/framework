@@ -1,0 +1,20 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "timeout": 10,
+    "logs": {
+        "text": "var/infection/infection.log",
+        "summary": "var/infection/summary.log"
+    },
+    "tmpDir": "var/infection",
+    "mutators": {
+        "@default": true,
+        // how many times to begin again is a matter of measure: with one more or one less nothing is wrong
+        "DecrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct"] },
+        "IncrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct"] }
+    },
+    "minMsi": 100,
+    "minCoveredMsi": 100
+}
