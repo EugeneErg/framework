@@ -2,18 +2,18 @@
 
 A PHP framework assembled from independent libraries: explicit modules, the whole wiring checked before the first request, no facades and no global state.
 
-> **Here are the modules, the settings, the check and the storage of sync.** Routes, the console and migrations are being designed. Nothing is stable before 1.0.
+> **Here are the modules, the settings and the check.** Routes, sync, the console and migrations are being designed. Nothing is stable before 1.0.
 
 ## Built from
 
 | What for | Library |
 | --- | --- |
-| Data and commands of the front | [eugene-erg/sync](https://github.com/EugeneErg/sync) |
 | Services and the check of their wiring | [eugene-erg/assert-container](https://github.com/EugeneErg/assert-container) |
 | Settings and secrets | [eugene-erg/assert-env](https://github.com/EugeneErg/assert-env) |
-| Queries, tables, transactions | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer) |
 
 The libraries know nothing about the framework and work without it.
+
+To come: [eugene-erg/router](https://github.com/EugeneErg/router) for addresses, [eugene-erg/sync](https://github.com/EugeneErg/sync) with [eugene-erg/sync-preparer](https://github.com/EugeneErg/sync-preparer) for the data and the commands of the front.
 
 ## An application
 
@@ -72,34 +72,8 @@ The values of the settings are checked by `check(new Environment(...))`, and at 
 
 **The check sees what constructors and closures take.** A call of a static method or `new` of a class of another module it does not see: that is for a tool that reads code, such as deptrac.
 
-## The storage of sync
-
-`sync` asks a project for promises and does not know how they are kept. Here they are kept by PostgreSQL, over the same connection as the data of the project:
-
-```php
-use EugeneErg\Framework\Sync\{DatabaseJournal, DatabaseMarks, DatabaseWork, SyncTables};
-use EugeneErg\Preparer\Database\Connection;
-
-$connection = new Connection($pdo);
-$tables = new SyncTables();              // $tables->create() gives the statements which create them
-
-$sync = new Sync(
-    // …
-    work: new DatabaseWork($connection),
-    journal: new DatabaseJournal($connection, $tables, $clock),
-    marks: new DatabaseMarks($connection, $tables, $clock),
-);
-```
-
-- **One connection.** A command, the changes it makes and its place in the journal are one transaction. Give the same `Connection` to your own code.
-- **A repeated command waits** at the row of the journal until the first one ends, and gets its answer.
-- **REPEATABLE READ.** When others have changed what a command had read, it begins again, up to five times, and then fails; the client sends it again. So a handler changes only the database, and leaves the rest to `Context::afterwards()`.
-- `DatabaseJournal::forget()` and `DatabaseMarks::forget()` remove what is out of date.
-
 ## Development
 
 ```bash
-DATABASE='pgsql:host=127.0.0.1;dbname=framework' DATABASE_USER=postgres DATABASE_PASSWORD=postgres composer check
+composer check   # code style, PHPStan at the highest level, tests, mutation tests
 ```
-
-The tests need PostgreSQL. Some of them start several server processes, to see what happens at the same moment.
