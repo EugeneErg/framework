@@ -128,7 +128,6 @@ final class ConsoleTest extends TestCase
         self::assertContains('MarketModule: It gives the migrations CreateUsers, which SharedModule does not share.', $told);
         self::assertContains('Offers: It is given to the migrations, but is no EugeneErg\Migrations\Migration.', $told);
         self::assertContains('PDO: It is not built by the container: give an object of it, or a closure which makes one. (needed by EugeneErg\PreparerPdo\Connection, as pdo)', $told);
-        self::assertContains('Psr\Clock\ClockInterface: It cannot be built: say which class stands for it.', $told);
     }
 
     public function testAWrongClassIsToldOnce(): void

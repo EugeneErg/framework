@@ -7,7 +7,9 @@ namespace EugeneErg\Framework\Modules;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
+use EugeneErg\Framework\SystemClock;
 use EugeneErg\Migrations\Migration;
+use Psr\Clock\ClockInterface;
 
 /**
  * All the modules together: whose a class is, what is given to the container, and what does not agree between them.
@@ -91,6 +93,10 @@ final readonly class ModuleMap
         if ($syncs !== [] && !isset($makers[ClassKey::of(SyncSettings::class)])) {
             $settings[ClassKey::of(SyncSettings::class)] = SyncSettings::class;
             $given[SyncSettings::class] = [];
+        }
+
+        if (!isset($makers[ClassKey::of(ClockInterface::class)])) {
+            $given[ClockInterface::class] = SystemClock::class;
         }
 
         $this->modules = $defined;

@@ -34,5 +34,6 @@ parameters:
         uncheckedExceptionClasses:
             - LogicException
             - InvalidArgumentException
+            - PDOException
             - PHPUnit\Framework\Exception
             - SebastianBergmann\RecursionContext\InvalidArgumentException
