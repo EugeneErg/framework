@@ -12,6 +12,8 @@
     "require": {
         "php": "^8.3",
         "ext-pdo": "*",
+        "eugene-erg/assert-container": "^0.2.1",
+        "eugene-erg/assert-env": "^0.1",
         "eugene-erg/sync": "dev-main",
         "eugeneerg/preparer": "^0.73",
         "psr/clock": "^1.0"
@@ -64,6 +66,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/EugeneErg/sync"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/EugeneErg/assert-env"
         }
     ]
 }
