@@ -71,6 +71,26 @@ final class AppTest extends TestCase
         }
     }
 
+    public function testAnOfferIsTakenWhenNobodyBinds(): void
+    {
+        $offer = static function (Definition $module): void {
+            $module->offer(ArrayObject::class, new ArrayObject(['offered']));
+            $module->share(ArrayObject::class);
+        };
+        $bind = static function (Definition $module): void {
+            $module->bind(ArrayObject::class, new ArrayObject(['bound']));
+        };
+        $get = static function (App $app): array {
+            self::assertSame([], self::texts($app->check()->problems));
+
+            return $app->start(new Environment([]))->get(ArrayObject::class)->getArrayCopy();
+        };
+
+        self::assertSame(['offered'], $get(new App(new CatalogModule($offer))));
+        self::assertSame(['bound'], $get(new App(new CatalogModule($offer), new MarketModule($bind))));
+        self::assertSame(['bound'], $get(new App(new MarketModule($bind), new CatalogModule($offer))));
+    }
+
     public function testItDoesNotStartWhenTheModulesDoNotAgree(): void
     {
         $this->expectException(WrongApplication::class);
@@ -129,6 +149,25 @@ final class AppTest extends TestCase
             ['SharedModule: The modules use each other in a circle: SharedModule → SharedModule.', 'CatalogModule: The modules use each other in a circle: CatalogModule → CatalogModule.'],
             new SharedModule(static fn(Definition $module) => $module->uses(SharedModule::class)),
             new CatalogModule(static fn(Definition $module) => $module->uses(CatalogModule::class)),
+        ];
+
+        yield 'offered by two' => [
+            ['Names: Both CatalogModule and MarketModule offer it: say by bind() how to make it.'],
+            self::shared(),
+            new CatalogModule(static function (Definition $module): void {
+                $module->uses(SharedModule::class);
+                $module->offer(Names::class, NamesInDatabase::class);
+            }),
+            new MarketModule(static fn(Definition $module) => $module->offer('\\' . Names::class, NamesInMarket::class)),
+        ];
+
+        yield 'an offer of what is of another' => [
+            ['MarketModule: It offers Names, which CatalogModule does not share.', 'MarketModule: It offers Tree, which CatalogModule does not share.'],
+            new CatalogModule(),
+            new MarketModule(static function (Definition $module): void {
+                $module->offer(Names::class, NamesInMarket::class);
+                $module->offer(Tree::class, []);
+            }),
         ];
 
         yield 'told twice' => [

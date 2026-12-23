@@ -11,24 +11,28 @@ use EugeneErg\Auths\Otp\ChallengeRepositoryInterface;
 use EugeneErg\Auths\Password\AttemptRepositoryInterface;
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
+use EugeneErg\Sessions\SessionRepository;
+use EugeneErg\Sync\Contracts\Accounts;
 use Override;
 
 /**
- * Keeps in the database what auths has to remember, so that a module of the application takes Otp, OAuth, InboundCode,
- * Password and Identities at once. It takes the Connection some module shares.
+ * Keeps in the database what auths and sessions have to remember, so that a module of the application takes Otp, OAuth,
+ * InboundCode, Password, Identities and Sessions at once. It takes the Connection some module shares.
  */
 final readonly class SignInModule implements Module
 {
     #[Override]
     public function define(Definition $module): void
     {
-        $module->bind(ChallengeRepositoryInterface::class, DatabaseChallenges::class);
-        $module->bind(IdentityRepositoryInterface::class, DatabaseIdentities::class);
-        $module->bind(AuthorizationRepositoryInterface::class, DatabaseAuthorizations::class);
-        $module->bind(InboundRequestRepositoryInterface::class, DatabaseInboundRequests::class);
-        $module->bind(AttemptRepositoryInterface::class, DatabaseAttempts::class);
-        $module->share(ChallengeRepositoryInterface::class, IdentityRepositoryInterface::class, AuthorizationRepositoryInterface::class, InboundRequestRepositoryInterface::class, AttemptRepositoryInterface::class);
-        $module->migrations(CreateSignInTables::class);
+        $module->offer(ChallengeRepositoryInterface::class, DatabaseChallenges::class);
+        $module->offer(IdentityRepositoryInterface::class, DatabaseIdentities::class);
+        $module->offer(AuthorizationRepositoryInterface::class, DatabaseAuthorizations::class);
+        $module->offer(InboundRequestRepositoryInterface::class, DatabaseInboundRequests::class);
+        $module->offer(AttemptRepositoryInterface::class, DatabaseAttempts::class);
+        $module->offer(SessionRepository::class, DatabaseSessions::class);
+        $module->offer(Accounts::class, SessionAccounts::class);
+        $module->share(SignedIn::class, SessionRepository::class, ChallengeRepositoryInterface::class, IdentityRepositoryInterface::class, AuthorizationRepositoryInterface::class, InboundRequestRepositoryInterface::class, AttemptRepositoryInterface::class);
+        $module->migrations(CreateSignInTables::class, CreateSessionTable::class);
         $module->command(ForgetSignIns::class);
     }
 }

@@ -2,7 +2,7 @@
 
 A PHP framework assembled from independent libraries: explicit modules, the whole wiring checked before the first request, no facades and no global state.
 
-> **Here are the modules, the settings, the check, HTTP, the console, migrations, the storage of sync and of sign-ins.** Background jobs are being designed. Nothing is stable before 1.0.
+> **Here are the modules, the settings, the check, HTTP, the console, migrations, the storage of sync, and signing in.** Background jobs are being designed. Nothing is stable before 1.0.
 
 ## Built from
 
@@ -12,7 +12,7 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Settings and secrets | [eugene-erg/assert-env](https://github.com/EugeneErg/assert-env) |
 | Data and commands of the front | [eugene-erg/sync](https://github.com/EugeneErg/sync) |
 | Addresses of their own | [eugene-erg/router](https://github.com/EugeneErg/router) |
-| Who somebody is | [eugene-erg/auths](https://github.com/EugeneErg/auths) |
+| Who somebody is, and that he has signed in | [eugene-erg/auths](https://github.com/EugeneErg/auths), [eugene-erg/sessions](https://github.com/EugeneErg/sessions) |
 | Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
 | Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) |
 | Changes of the database | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
@@ -72,9 +72,12 @@ A class or an interface of a library that a module shares may be taken without `
 | --- | --- | --- |
 | `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
-| `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) in that database: codes, addresses of users, returns from providers, tries of passwords; their tables as a migration, the command `sign-in:forget` | |
+| `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the access `SignedIn` for a route; who asks, for sync; the command `sign-in:forget` | |
 
-They only join the libraries, so there is nothing to configure in them. When one does not suit you, leave it out and write a module of your own that binds and shares the same contracts.
+They only join the libraries, so there is nothing to configure in them. Not all of one suits you?
+
+- **A part of it**: bind that contract in a module of yours. `SyncModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
+- **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
 
@@ -88,7 +91,7 @@ How the storage of sync works:
 
 ### Signing in
 
-With `SignInModule` a module of yours takes `Identities` at once, and binds the ways to sign in that it has:
+With `SignInModule` a module of yours takes `Identities` and `Sessions` at once, and binds the ways to sign in that it has:
 
 ```php
 $module->settings(CodeSettings::class);
@@ -96,11 +99,33 @@ $module->bind(Otp::class, static fn(CodeSender $sender, ChallengeRepositoryInter
     => new Otp(new ProviderType('email'), $sender, $challenges, $clock, $settings->secret->reveal()));
 ```
 
+The route that lets in checks the code, and starts a session:
+
+```php
+$proof = $this->otp->verify($id, $code, new Action('sign-in'));
+$userId = $this->identities->ownerOf($proof) ?? $this->register($proof);
+
+return $this->cookie->write($response, $this->sessions->start($userId->value, 'Chrome, Berlin'));
+```
+
+After that everybody knows who asks:
+
+```php
+$module->uses(SignInModule::class);
+$module->route('GET', '/export', Export::class, SignedIn::class);   // 401 for a guest
+
+#[Read('orders', OrderView::class)]
+public function orders(Context $context): array                      // $context->account->id is the user
+```
+
+- To tell sync more than the id, the roles for example, bind `Accounts` to a class of yours; it takes `Sessions` and `SessionCookie`.
+- To change how long a session is, or for a development without HTTPS, bind and share `Lifetime` or `SessionCookie`: `$module->bind(SessionCookie::class, ['name' => 'session', 'isSecure' => false])`.
+
 How a code is sent, what the pages look like and who may register is up to you. `Password` asks for a `PasswordRepositoryInterface` too: the hashes are in your table of users.
 
 - **Check a code or a password outside of a transaction.** Rolled back, it would forget the attempt, and there would be no limit of guesses. The storage refuses it with a `LogicException`; so a sign-in is a route, and not a command of sync.
 - **The limits hold for requests made at the same moment**: the tests send them from eight processes at once.
-- **`sign-in:forget`** removes the codes and attempts older than two days: run it every day. If a limit of yours looks further back, say it by `--days`.
+- **`sign-in:forget`** removes the codes and attempts older than two days, and the sessions that are over: run it every day. If a limit of yours looks further back, say it by `--days`.
 
 The time comes from `Psr\Clock\ClockInterface`: the clock of the server in UTC, until a module binds and shares another.
 
@@ -130,7 +155,7 @@ What HTTP needs is bound by one of your modules, as any other service:
 $module->bind(ResponseFactoryInterface::class, Psr17Factory::class);
 $module->bind(StreamFactoryInterface::class, Psr17Factory::class);
 
-$module->bind(Accounts::class, Sessions::class);           // who asks: a class of yours
+$module->bind(Accounts::class, Visitors::class);           // who asks: a class of yours, when there is no SignInModule
 ```
 
 Where sync keeps its journal and marks, `SyncModule` tells.
@@ -183,6 +208,7 @@ foreach ($report->problems as $problem) {
 | A mistake | What is told |
 | --- | --- |
 | No class stands for an interface | `Names: It cannot be built: say which class stands for it.` |
+| Two modules offer one class, and nobody binds it | `Both A and B offer it: say by bind() how to make it.` |
 | Two modules bind one class | `Both CatalogModule and MarketModule tell how to make it: leave it to one of them.` |
 | A service takes an inner class of another module | `Its Offers takes Names, which CatalogModule does not share.` |
 | A module takes from one it does not name | `… but does not say uses(CatalogModule).` |

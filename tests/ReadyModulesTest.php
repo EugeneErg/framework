@@ -5,6 +5,19 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Tests;
 
 use Closure;
+use EugeneErg\Sessions\Lifetime;
+use EugeneErg\Sessions\SessionCookie;
+use EugeneErg\Sessions\SessionRepository;
+use EugeneErg\Framework\SignIn\DatabaseSessions;
+use EugeneErg\Framework\SignIn\SignedIn;
+use EugeneErg\Framework\Tests\Shop\Catalog\CatalogModule;
+use EugeneErg\Framework\Tests\Shop\Catalog\Names;
+use EugeneErg\Framework\Tests\Shop\Catalog\NamesInDatabase;
+use EugeneErg\Framework\Tests\Shop\Market\Door;
+use EugeneErg\Framework\Tests\Shop\Market\Shelf;
+use EugeneErg\Framework\Tests\Shop\Shared\Clock;
+use EugeneErg\Router\ForEveryone;
+use Psr\Http\Server\RequestHandlerInterface;
 use ArrayObject;
 use Override;
 use SensitiveParameter;
@@ -134,7 +147,7 @@ final class ReadyModulesTest extends TestCase
         }));
         $environment = self::environment($driver);
         self::assertSame([], $app->check($environment)->problems);
-        self::assertSame(['sign-in:tables', 'Done.'], self::told($app, $environment, 'migrate'));
+        self::assertSame(['sign-in:tables', 'sign-in:sessions', 'Done.'], self::told($app, $environment, 'migrate'));
 
         $services = $app->start($environment);
         $otp = $services->get(Otp::class);
@@ -146,6 +159,48 @@ final class ReadyModulesTest extends TestCase
         self::assertSame('5', $identities->ownerOf($proof)?->value);
     }
 
+    #[DataProvider('provideSyncKeepsItsCommandsInTheDatabaseCases')]
+    public function testWhoHasSignedInIsKnownToRoutesAndToSync(Driver $driver): void
+    {
+        $database = new SyncDatabase($driver);
+        $database->clear();
+        $environment = self::environment($driver);
+        $app = self::doors();
+        self::assertSame([], $app->check($environment)->problems);
+        self::told($app, $environment, 'migrate');
+        $entry = $app->http($environment);
+
+        self::assertSame(401, $entry->handle(new ServerRequest('GET', '/door'))->getStatusCode());
+        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, []));
+
+        preg_match('/^__Host-session=(\w+);/', $entry->handle(new ServerRequest('POST', '/door'))->getHeaderLine('Set-Cookie'), $found);
+        $cookies = ['__Host-session' => $found[1] ?? ''];
+        self::assertSame(200, $entry->handle((new ServerRequest('GET', '/door'))->withCookieParams($cookies))->getStatusCode());
+        self::assertStringContainsString('"owner":"anna"', self::whoAsks($entry, $cookies));
+
+        $entry->handle(new ServerRequest('DELETE', '/door'));
+        self::assertSame(401, $entry->handle((new ServerRequest('GET', '/door'))->withCookieParams($cookies))->getStatusCode());
+        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, $cookies));
+    }
+
+    public function testAnApplicationMayTellByItselfWhoAsksAndHowLongASessionIs(): void
+    {
+        $app = self::doors(static function (Definition $module): void {
+            $module->bind(Accounts::class, Users::class);
+            $module->bind(SessionCookie::class, ['name' => 'session', 'isSecure' => false]);
+            $module->bind(Lifetime::class, ['idle' => 60, 'total' => 60, 'step' => 0]);
+            $module->share(SessionCookie::class, Lifetime::class);
+        });
+        $database = new SyncDatabase(Driver::PostgreSql);
+        $database->clear();
+        $environment = self::environment(Driver::PostgreSql);
+        self::assertSame([], $app->check($environment)->problems);
+        self::told($app, $environment, 'migrate');
+
+        self::assertInstanceOf(Users::class, $app->start($environment)->get(Accounts::class));
+        self::assertMatchesRegularExpression('/^session=\w+; Path=\/; Max-Age=60; HttpOnly; SameSite=Lax$/', $app->http($environment)->handle(new ServerRequest('POST', '/door'))->getHeaderLine('Set-Cookie'));
+    }
+
     public function testNoStorageOfSignInsIsForgotten(): void
     {
         $services = (new App(new DatabaseModule(), new SignInModule()))->start(self::environment(Driver::PostgreSql));
@@ -154,6 +209,7 @@ final class ReadyModulesTest extends TestCase
         self::assertInstanceOf(DatabaseIdentities::class, $services->get(IdentityRepositoryInterface::class));
         self::assertInstanceOf(DatabaseAuthorizations::class, $services->get(AuthorizationRepositoryInterface::class));
         self::assertInstanceOf(DatabaseInboundRequests::class, $services->get(InboundRequestRepositoryInterface::class));
+        self::assertInstanceOf(DatabaseSessions::class, $services->get(SessionRepository::class));
         self::assertInstanceOf(DatabaseAttempts::class, $services->get(AttemptRepositoryInterface::class));
     }
 
@@ -179,9 +235,10 @@ final class ReadyModulesTest extends TestCase
         foreach ([$over, $alive] as $time) {
             $database->pdo->exec("INSERT INTO auth_authorizations VALUES ('{$time}', 'b', 'google', 'a', NULL, 'u', '{$time}', '{$time}')");
             $database->pdo->exec("INSERT INTO auth_requests VALUES ('{$time}', '{$time}', 'telegram', 'a', NULL, NULL, NULL, '{$time}', '{$time}')");
+            $database->pdo->exec("INSERT INTO auth_sessions VALUES ('{$time}', 'anna', NULL, '{$time}', '{$time}', '{$time}')");
         }
 
-        self::assertSame(['Removed: 5.'], self::told($app, $environment, 'sign-in:forget'));
+        self::assertSame(['Removed: 6.'], self::told($app, $environment, 'sign-in:forget'));
         self::assertSame(['Removed: 3.'], self::told($app, $environment, 'sign-in:forget', '--days=1'));
         self::assertSame(['--days must be greater than or equal to 1'], self::told($app, $environment, 'sign-in:forget', '--days=0'));
     }
@@ -226,6 +283,44 @@ final class ReadyModulesTest extends TestCase
         self::assertSame('UTC', $now->getTimezone()->getName());
         self::assertGreaterThanOrEqual($before, $now);
         self::assertLessThanOrEqual(new DateTimeImmutable(), $now);
+    }
+
+    /** @param null|Closure(Definition): void $more */
+    private static function doors(?Closure $more = null): App
+    {
+        return new App(
+            new DatabaseModule(),
+            new SignInModule(),
+            new SharedModule(static function (Definition $module) use ($more): void {
+                $module->bind(ResponseFactoryInterface::class, Psr17Factory::class);
+                $module->bind(StreamFactoryInterface::class, Psr17Factory::class);
+                $module->share(Clock::class);
+
+                if ($more !== null) {
+                    $more($module);
+                }
+            }),
+            new CatalogModule(static function (Definition $module): void {
+                $module->uses(SharedModule::class);
+                $module->bind(Names::class, NamesInDatabase::class);
+                $module->share(Names::class);
+            }),
+            new MarketModule(static function (Definition $module): void {
+                $module->uses(SignInModule::class, CatalogModule::class);
+                $module->sync(Shelf::class);
+                $module->route('GET', '/door', Door::class, SignedIn::class);
+                $module->route('POST', '/door', Door::class, new ForEveryone());
+                $module->route('DELETE', '/door', Door::class, new ForEveryone());
+            }),
+        );
+    }
+
+    /** @param array<string, string> $cookies */
+    private static function whoAsks(RequestHandlerInterface $entry, array $cookies): string
+    {
+        $request = new ServerRequest('POST', '/sync/read', ['Sync-Protocol' => '1'], '{"reads":{"all":{"name":"offers","select":{"owner":true}}}}');
+
+        return (string) $entry->handle($request->withCookieParams($cookies))->getBody();
     }
 
     private static function app(): App
