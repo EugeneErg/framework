@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Modules;
 
 use EugeneErg\AssertContainer\Problem;
+use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
 
 /**
@@ -27,13 +28,16 @@ final readonly class ModuleMap
     /** @var array<string, class-string> by the keys of the names */
     public array $settings;
 
+    /** @var list<class-string> what is given to sync */
+    public array $syncs;
+
     /** @var list<Problem> */
     public array $problems;
 
     /** @param array<Module> $modules */
     public function __construct(array $modules)
     {
-        $defined = $makers = $given = $settings = $problems = $namespaces = [];
+        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = [];
 
         foreach ($modules as $module) {
             $definition = DefinedModule::of($module);
@@ -53,6 +57,7 @@ final readonly class ModuleMap
             $defined[$key] = $definition;
             $namespaces[$namespace] = $definition->class;
             $told = $definition->bindings();
+            $syncs += $definition->syncs();
 
             foreach ($definition->settingsClasses() as $class) {
                 $settings[ClassKey::of($class)] = $class;
@@ -75,10 +80,16 @@ final readonly class ModuleMap
             }
         }
 
+        if ($syncs !== [] && !isset($makers[ClassKey::of(SyncSettings::class)])) {
+            $settings[ClassKey::of(SyncSettings::class)] = SyncSettings::class;
+            $given[SyncSettings::class] = [];
+        }
+
         $this->modules = $defined;
         $this->makers = $makers;
         $this->given = $given;
         $this->settings = $settings;
+        $this->syncs = array_values($syncs);
         $this->problems = [...$problems, ...$this->absent()];
     }
 

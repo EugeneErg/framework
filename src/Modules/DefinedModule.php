@@ -6,7 +6,9 @@ namespace EugeneErg\Framework\Modules;
 
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
+use EugeneErg\Router\Access;
 use Override;
+use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * What one module has told about itself.
@@ -26,6 +28,12 @@ final class DefinedModule implements Definition
 
     /** @var array<string, class-string> */
     private array $settings = [];
+
+    /** @var array<string, class-string> */
+    private array $syncs = [];
+
+    /** @var list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
+    private array $routes = [];
 
     /** @param class-string<Module> $class */
     private function __construct(public readonly string $class) {}
@@ -66,6 +74,32 @@ final class DefinedModule implements Definition
         foreach ($classes as $class) {
             $this->settings[ClassKey::of($class)] = $class;
         }
+    }
+
+    #[Override]
+    public function sync(string ...$classes): void
+    {
+        foreach ($classes as $class) {
+            $this->syncs[ClassKey::of($class)] = $class;
+        }
+    }
+
+    #[Override]
+    public function route(string $method, string $path, string $handler, Access|string $access): void
+    {
+        $this->routes[] = [$method, $path, $handler, $access];
+    }
+
+    /** @return array<string, class-string> */
+    public function syncs(): array
+    {
+        return $this->syncs;
+    }
+
+    /** @return list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
+    public function routes(): array
+    {
+        return $this->routes;
     }
 
     /** @return array<string, class-string<Module>> */

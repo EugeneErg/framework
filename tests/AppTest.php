@@ -11,7 +11,6 @@ use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\App;
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
-use EugeneErg\Framework\Report;
 use EugeneErg\Framework\Tests\Shop\Catalog\CatalogModule;
 use EugeneErg\Framework\Tests\Shop\Catalog\CatalogSettings;
 use EugeneErg\Framework\Tests\Shop\Catalog\Names;
@@ -28,7 +27,6 @@ use EugeneErg\Framework\Tests\Shop\Shared\Clock;
 use EugeneErg\Framework\Tests\Shop\Shared\SharedModule;
 use EugeneErg\Framework\WrongApplication;
 use Override;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversNamespace;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PDO;
@@ -39,10 +37,7 @@ use LogicException;
 /**
  * @internal
  */
-#[CoversClass(App::class)]
-#[CoversClass(Report::class)]
-#[CoversClass(WrongApplication::class)]
-#[CoversNamespace('EugeneErg\Framework\Modules')]
+#[CoversNamespace('EugeneErg\Framework')]
 final class AppTest extends TestCase
 {
     public function testModulesMakeOneApplication(): void
