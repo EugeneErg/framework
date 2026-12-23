@@ -35,6 +35,18 @@ final readonly class Borders
             foreach ($module->bindings() as [$class]) {
                 $problems = [...$problems, ...$this->crossing($module, $class, "It tells how to make {$class}")];
             }
+
+            foreach ($module->syncs() as $class) {
+                $problems = [...$problems, ...$this->crossing($module, $class, "It gives sync {$class}")];
+            }
+
+            foreach ($module->routes() as [$method, $path, $handler, $access]) {
+                $problems = [
+                    ...$problems,
+                    ...$this->crossing($module, $handler, "Its {$method} {$path} is answered by {$handler}"),
+                    ...(\is_string($access) ? $this->crossing($module, $access, "Its {$method} {$path} is open by {$access}") : []),
+                ];
+            }
         }
 
         foreach ($needs as $class => $taken) {

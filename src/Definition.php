@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework;
 
+use EugeneErg\Router\Access;
+use Psr\Http\Server\RequestHandlerInterface;
+
 /**
  * What a module tells about itself:
  *
@@ -11,6 +14,8 @@ namespace EugeneErg\Framework;
  *     $module->settings(CatalogSettings::class);
  *     $module->bind(CategoryRepository::class, CategoriesInDatabase::class);
  *     $module->share(CategoryNames::class);
+ *     $module->sync(Categories::class);
+ *     $module->route('GET', '/health', Health::class, new ForEveryone());
  */
 interface Definition
 {
@@ -31,4 +36,16 @@ interface Definition
 
     /** @param class-string ...$classes made of the variables of the environment */
     public function settings(string ...$classes): void;
+
+    /** @param class-string ...$classes whose methods give data to the front and do its commands, by the attributes of sync */
+    public function sync(string ...$classes): void;
+
+    /**
+     * An address of its own, for what does not go through sync: a webhook, a file, the check of health.
+     *
+     * @param string                                $path    "/files/{name}"
+     * @param class-string<RequestHandlerInterface> $handler
+     * @param Access|class-string<Access>           $access  who may open it; new ForEveryone() says aloud that all may
+     */
+    public function route(string $method, string $path, string $handler, Access|string $access): void;
 }

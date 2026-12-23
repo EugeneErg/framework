@@ -7,10 +7,14 @@ namespace EugeneErg\Framework;
 use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\AssertEnv\Environment;
+use EugeneErg\Framework\Http\Entry;
+use EugeneErg\Framework\Modules\Addresses;
+use EugeneErg\Framework\Modules\Asked;
 use EugeneErg\Framework\Modules\Borders;
 use EugeneErg\Framework\Modules\ClassKey;
 use EugeneErg\Framework\Modules\ModuleMap;
 use LogicException;
+use Psr\Http\Server\RequestHandlerInterface;
 use ReflectionClass;
 use ReflectionException;
 
@@ -35,7 +39,54 @@ final readonly class App
      */
     public function start(Environment $environment): Container
     {
-        $problems = [...$this->map->problems, ...$this->wrongSettings($environment)];
+        return $this->services($environment, []);
+    }
+
+    /**
+     * The entry for the requests of the net. One process may give it many of them.
+     *
+     * @throws WrongApplication
+     */
+    public function http(Environment $environment): RequestHandlerInterface
+    {
+        $addresses = new Addresses($this->map);
+
+        return new Entry($this->services($environment, $addresses->problems), $addresses->routes, $this->map->syncs);
+    }
+
+    /**
+     * Checks the whole application: the wiring of its services, the borders of its modules, its addresses and what it gives
+     * to sync. Nothing is made and nothing is connected to, so it is for CI. The values of the settings are checked only
+     * with an environment.
+     */
+    public function check(?Environment $environment = null): Report
+    {
+        $addresses = new Addresses($this->map);
+        $asked = new Asked($this->map, $addresses->routes);
+        $inspection = (new Container($this->map->given))->inspect(...$asked->classes);
+        $wiring = array_filter( // what the settings need comes from the environment: it is told below
+            $inspection->problems,
+            fn(Problem $problem): bool => array_intersect_key($this->map->settings, array_flip(array_map(ClassKey::of(...), [$problem->class, ...$problem->chain]))) === [],
+        );
+
+        return new Report([
+            ...$this->map->problems,
+            ...$addresses->problems,
+            ...$asked->problems,
+            ...(new Borders($this->map))->problems($inspection->needs),
+            ...$wiring,
+            ...$this->wrongSettings($environment),
+        ], $inspection->unchecked);
+    }
+
+    /**
+     * @param list<Problem> $problems
+     *
+     * @throws WrongApplication
+     */
+    private function services(Environment $environment, array $problems): Container
+    {
+        $problems = [...$this->map->problems, ...$problems, ...$this->wrongSettings($environment)];
 
         if ($problems !== []) {
             throw new WrongApplication($problems);
@@ -50,32 +101,6 @@ final readonly class App
         return new Container($given);
     }
 
-    /**
-     * Checks the whole application: the wiring of its services and the borders of its modules. Nothing is made and nothing
-     * is connected to, so it is for CI. The values of the settings are checked only with an environment.
-     */
-    public function check(?Environment $environment = null): Report
-    {
-        $shared = [];
-
-        foreach ($this->map->modules() as $module) {
-            $shared = [...$shared, ...$module->shares()];
-        }
-
-        $inspection = (new Container($this->map->given))->inspect(...$shared);
-        $wiring = array_filter( // what the settings need comes from the environment: it is told below
-            $inspection->problems,
-            fn(Problem $problem): bool => array_intersect_key($this->map->settings, array_flip(array_map(ClassKey::of(...), [$problem->class, ...$problem->chain]))) === [],
-        );
-
-        return new Report([
-            ...$this->map->problems,
-            ...(new Borders($this->map))->problems($inspection->needs),
-            ...$wiring,
-            ...$this->wrongSettings($environment),
-        ], $inspection->unchecked);
-    }
-
     /** @return list<Problem> without an environment, only of the classes themselves */
     private function wrongSettings(?Environment $environment): array
     {
@@ -86,6 +111,10 @@ final readonly class App
                 $violations = (new ReflectionClass($class))->isInstantiable()
                     ? ($environment ?? new Environment([]))->violations($class)
                     : throw new LogicException('It cannot be made of variables: it is no class with a public constructor.');
+
+                if ($environment !== null && $violations === []) {
+                    $environment->hydrate($class); // @phpstan-ignore missingType.checkedException (its constructor may refuse the values too, by a LogicException)
+                }
             } catch (LogicException|ReflectionException $exception) {
                 $problems[] = new Problem($class, $exception->getMessage());
 
