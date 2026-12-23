@@ -29,7 +29,6 @@ parameters:
             tooWideThrowType: true
         uncheckedExceptionClasses:
             - LogicException
-            - PDOException
             - InvalidArgumentException
             - PHPUnit\Framework\Exception
             - SebastianBergmann\RecursionContext\InvalidArgumentException

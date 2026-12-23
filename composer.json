@@ -5,23 +5,18 @@
     "license": "MIT",
     "keywords": [
         "framework",
-        "sync",
-        "postgresql",
-        "modules"
+        "modules",
+        "container",
+        "settings"
     ],
     "require": {
         "php": "^8.3",
-        "ext-pdo": "*",
         "eugene-erg/assert-container": "^0.2.1",
-        "eugene-erg/assert-env": "^0.1",
-        "eugene-erg/sync": "dev-main",
-        "eugeneerg/preparer": "^0.73",
-        "psr/clock": "^1.0"
+        "eugene-erg/assert-env": "^0.1"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
         "infection/infection": "^0.31",
-        "nyholm/psr7": "^1.8",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
@@ -61,15 +56,5 @@
             "@infection"
         ]
     },
-    "homepage": "https://eugeneerg.github.io/docs/framework/",
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/EugeneErg/sync"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/EugeneErg/assert-env"
-        }
-    ]
+    "homepage": "https://eugeneerg.github.io/docs/framework/"
 }
