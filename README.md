@@ -2,7 +2,7 @@
 
 A PHP framework assembled from independent libraries: explicit modules, the whole wiring checked before the first request, no facades and no global state.
 
-> **Here are the modules, the settings, the check, HTTP, the console and migrations.** Background jobs are being designed. Nothing is stable before 1.0.
+> **Here are the modules, the settings, the check, HTTP, the console, migrations and the storage of sync.** Background jobs are being designed. Nothing is stable before 1.0.
 
 ## Built from
 
@@ -13,7 +13,8 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Data and commands of the front | [eugene-erg/sync](https://github.com/EugeneErg/sync) |
 | Addresses of their own | [eugene-erg/router](https://github.com/EugeneErg/router) |
 | Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
-| Changes of the database, when there is one | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
+| Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) |
+| Changes of the database | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
 
 The libraries know nothing about the framework and work without it.
 
@@ -23,7 +24,13 @@ One file lists the modules. The site, the console and the tests take it:
 
 ```php
 // app.php
-return new App(new SharedModule(), new CatalogModule(), new MarketModule());
+return new App(
+    new DatabaseModule(),   // ready modules of the framework
+    new SyncModule(),
+    new SharedModule(),     // your own
+    new CatalogModule(),
+    new MarketModule(),
+);
 ```
 
 ```php
@@ -55,6 +62,29 @@ Nothing is found by scanning folders. `bind()` takes what [the container](https:
 
 A module owns the classes of its namespace. A class of a library belongs to the module that binds it, and to nobody when no module does: then it is free for all.
 
+A class or an interface of a library that a module shares may be taken without `uses()`: it is a word known to all, and the module behind it may be replaced. For a class of the module itself both are needed, `share()` there and `uses()` here.
+
+## Ready modules
+
+| Module | What it gives | What it takes from the environment |
+| --- | --- | --- |
+| `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
+| `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
+
+They only join the libraries, so there is nothing to configure in them. When one does not suit you, leave it out and write a module of your own that binds and shares the same contracts.
+
+**`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
+
+How the storage of sync works:
+
+- **One connection.** A command, the changes it makes and its place in the journal are one transaction. Take the same `Connection` in your own code.
+- **A repeated command waits** at the row of the journal until the first one ends, and gets its answer.
+- **Nobody changes unseen what a command had read.** PostgreSQL refuses to write over the changes of others at REPEATABLE READ; MySQL needs SERIALIZABLE for that, and the right one is taken by itself. The command begins again then, up to five times, and after that fails; the client sends it again. So a handler changes only the database, and leaves the rest to `Context::afterwards()`.
+- **On MySQL a command locks what it reads**, so those who work with the same records wait for each other. Read there no more than the command needs.
+- The id of an account and a temporary id are at most 255 characters.
+
+The time comes from `Psr\Clock\ClockInterface`: the clock of the server in UTC, until a module binds and shares another.
+
 ## HTTP
 
 ```php
@@ -82,12 +112,9 @@ $module->bind(ResponseFactoryInterface::class, Psr17Factory::class);
 $module->bind(StreamFactoryInterface::class, Psr17Factory::class);
 
 $module->bind(Accounts::class, Sessions::class);           // who asks: a class of yours
-
-// the storage of sync, here by eugene-erg/sync-preparer
-$module->bind(UnitOfWork::class, DatabaseWork::class);
-$module->bind(Journal::class, DatabaseJournal::class);
-$module->bind(Marks::class, DatabaseMarks::class);
 ```
+
+Where sync keeps its journal and marks, `SyncModule` tells.
 
 `Refusals`, `Hydrator`, `SignalSender`, `LoggerInterface` and `Limits` may be bound too. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
 
@@ -118,13 +145,9 @@ The services are made when a command needs them. The list, the help and `check` 
 
 ## Migrations
 
-```bash
-composer require eugene-erg/migrations
-```
-
 **`migrations()`** names the changes of the database, [as that library has them](https://github.com/EugeneErg/migrations), in the order they are to be done. All of them stay in the list, the old ones too. The migrations of a module go after those of the modules it uses, for its tables may refer to theirs; so the order of the modules in `new App(...)` does not matter.
 
-They are services: what a migration needs goes to its constructor. One of your modules binds `EugeneErg\PreparerPdo\Connection` and `Psr\Clock\ClockInterface`. The commands `migrate…` are in the console when at least one module has a migration.
+They are services: what a migration needs goes to its constructor. They are done over the `Connection` of `DatabaseModule`, or of the module you have instead. The commands `migrate…` are in the console when at least one module has a migration.
 
 ## The check
 
@@ -159,3 +182,5 @@ The values of the settings are checked by `check(new Environment(...))`, and at 
 ```bash
 composer check   # code style, PHPStan at the highest level, tests, mutation tests
 ```
+
+The tests need both PostgreSQL and MySQL: the variables `DATABASE_PGSQL` and `DATABASE_MYSQL`, with `_USER` and `_PASSWORD`, tell where they are. Some of them start several server processes, to see what happens at the same moment.

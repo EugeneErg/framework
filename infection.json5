@@ -10,7 +10,10 @@
     },
     "tmpDir": "var/infection",
     "mutators": {
-        "@default": true
+        "@default": true,
+        // how many times to begin again is a matter of measure: with one more or one less nothing is wrong
+        "DecrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct"] },
+        "IncrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct"] }
     },
     "minMsi": 100,
     "minCoveredMsi": 100

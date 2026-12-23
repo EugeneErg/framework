@@ -84,7 +84,8 @@ final readonly class Borders
         return match (true) {
             $owner === null, $owner === $module => [],
             !isset($owner->shares()[ClassKey::of($class)]) => [new Problem($module->class, "{$what}, which {$owner->class} does not share.")],
-            !isset($module->used()[ClassKey::of($owner->class)]) => [new Problem($module->class, "{$what} of {$owner->class}, but does not say uses({$owner->class}).")],
+            // a class of a library is known to all: whoever shares it may be replaced by another module
+            $owner->holds($class) && !isset($module->used()[ClassKey::of($owner->class)]) => [new Problem($module->class, "{$what} of {$owner->class}, but does not say uses({$owner->class}).")],
             default => [],
         };
     }
