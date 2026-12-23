@@ -32,6 +32,15 @@ interface Definition
      */
     public function bind(string $class, array|object|string $service): void;
 
+    /**
+     * How a service is made when no module binds it: for a module that others may take as it is, or with a part of
+     * their own.
+     *
+     * @param class-string                          $class
+     * @param array<array-key, mixed>|object|string $service as in bind()
+     */
+    public function offer(string $class, array|object|string $service): void;
+
     /** @param class-string ...$classes the services other modules may take; any other is seen here only */
     public function share(string ...$classes): void;
 

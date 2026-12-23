@@ -18,6 +18,7 @@
         "eugene-erg/auths": "^0.2",
         "eugene-erg/migrations": "^0.1.1",
         "eugene-erg/router": "^0.1",
+        "eugene-erg/sessions": "^0.1",
         "eugene-erg/sync": "^0.1",
         "eugeneerg/preparer": "^0.108 || ^0.109",
         "eugeneerg/preparer-pdo": "^0.1.5",

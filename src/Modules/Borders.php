@@ -27,13 +27,18 @@ final readonly class Borders
 
         foreach ($this->map->modules() as $module) {
             foreach ($module->shares() as $class) {
-                if ($this->map->owner($class) !== $module) {
+                // what it only offers, another may have bound: that one shares it then, or keeps it for itself
+                if ($this->map->owner($class) !== $module && !isset($module->offers()[ClassKey::of($class)])) {
                     $problems[] = new Problem($module->class, "It shares {$class}, which is not its own.");
                 }
             }
 
             foreach ($module->bindings() as [$class]) {
                 $problems = [...$problems, ...$this->crossing($module, $class, "It tells how to make {$class}")];
+            }
+
+            foreach ($module->offers() as [$class]) {
+                $problems = [...$problems, ...($this->map->maker($class) === $module ? $this->crossing($module, $class, "It offers {$class}") : [])];
             }
 
             foreach ($module->syncs() as $class) {

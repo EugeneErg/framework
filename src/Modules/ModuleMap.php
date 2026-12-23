@@ -90,6 +90,21 @@ final readonly class ModuleMap
             }
         }
 
+        $offered = [];
+
+        foreach ($defined as $definition) {
+            foreach ($definition->offers() as $key => [$class, $service]) {
+                $other = $offered[$key] ?? null;
+
+                if ($other !== null) {
+                    $problems[] = new Problem(ltrim($class, '\\'), "Both {$other->class} and {$definition->class} offer it: say by bind() how to make it.");
+                } elseif (!isset($makers[$key])) {
+                    $offered[$key] = $makers[$key] = $definition;
+                    $given[$class] = $service;
+                }
+            }
+        }
+
         if ($syncs !== [] && !isset($makers[ClassKey::of(SyncSettings::class)])) {
             $settings[ClassKey::of(SyncSettings::class)] = SyncSettings::class;
             $given[SyncSettings::class] = [];

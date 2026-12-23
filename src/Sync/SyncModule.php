@@ -17,9 +17,9 @@ final readonly class SyncModule implements Module
     #[Override]
     public function define(Definition $module): void
     {
-        $module->bind(UnitOfWork::class, DatabaseWork::class);
-        $module->bind(Journal::class, DatabaseJournal::class);
-        $module->bind(Marks::class, DatabaseMarks::class);
+        $module->offer(UnitOfWork::class, DatabaseWork::class);
+        $module->offer(Journal::class, DatabaseJournal::class);
+        $module->offer(Marks::class, DatabaseMarks::class);
         $module->migrations(CreateSyncTables::class);
         $module->command(ForgetSync::class);
     }

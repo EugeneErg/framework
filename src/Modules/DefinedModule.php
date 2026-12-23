@@ -24,6 +24,9 @@ final class DefinedModule implements Definition
     /** @var list<array{class-string, array<array-key, mixed>|object|string}> */
     private array $bound = [];
 
+    /** @var array<string, array{class-string, array<array-key, mixed>|object|string}> */
+    private array $offered = [];
+
     /** @var array<string, class-string> */
     private array $shared = [];
 
@@ -65,6 +68,12 @@ final class DefinedModule implements Definition
     public function bind(string $class, array|object|string $service): void
     {
         $this->bound[] = [$class, $service];
+    }
+
+    #[Override]
+    public function offer(string $class, array|object|string $service): void
+    {
+        $this->offered[ClassKey::of($class)] = [$class, $service];
     }
 
     #[Override]
@@ -147,6 +156,12 @@ final class DefinedModule implements Definition
     public function bindings(): array
     {
         return $this->bound;
+    }
+
+    /** @return array<string, array{class-string, array<array-key, mixed>|object|string}> by the keys of the names */
+    public function offers(): array
+    {
+        return $this->offered;
     }
 
     /** @return array<string, class-string> */

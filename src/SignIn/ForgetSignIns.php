@@ -11,10 +11,10 @@ use EugeneErg\Preparer\Query\DeleteQuery;
 use Psr\Clock\ClockInterface;
 
 /** @internal */
-#[Command('sign-in:forget', 'Removes the codes and the attempts nobody needs any more; run it every day')]
+#[Command('sign-in:forget', 'Removes the codes, the attempts and the sessions nobody needs any more; run it every day')]
 final readonly class ForgetSignIns
 {
-    public function __construct(private Connection $connection, private SignInTables $tables, private ClockInterface $clock) {}
+    public function __construct(private Connection $connection, private SignInTables $tables, private SessionTable $sessions, private ClockInterface $clock) {}
 
     public function __invoke(ForgetArguments $arguments, Output $output): void
     {
@@ -29,6 +29,7 @@ final readonly class ForgetSignIns
             [$this->tables->limits, 'used_at', $before],
             [$this->tables->authorizations, 'expires_at', $now],
             [$this->tables->requests, 'expires_at', $now],
+            [$this->sessions->sessions, 'expires_at', $now],
         ] as [$table, $column, $moment]) {
             $removed += $this->connection->execute((new DeleteQuery($table))->where($table->getDateTime($column)->less($moment)));
         }
