@@ -2,11 +2,16 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\Framework\Sync;
+namespace EugeneErg\Framework\Database;
 
+use DateTimeImmutable;
 use LogicException;
 
-/** A row of a table of ours: a column of another type means that the table is not the one we have described. */
+/**
+ * A row of a table of ours: a column of another type means that the table is not the one we have described.
+ *
+ * @internal
+ */
 final readonly class Row
 {
     /** @param array<string, mixed> $values */
@@ -29,5 +34,12 @@ final readonly class Row
         $value = $this->values[$column] ?? null;
 
         return \is_int($value) ? $value : throw new LogicException("The column {$column} must hold an integer.");
+    }
+
+    public function moment(string $column): DateTimeImmutable
+    {
+        $value = $this->values[$column] ?? null;
+
+        return $value instanceof DateTimeImmutable ? $value : throw new LogicException("The column {$column} must hold a moment.");
     }
 }
