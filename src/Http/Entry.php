@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Http;
 
 use EugeneErg\AssertContainer\Container;
-use EugeneErg\Router\BareRefusals;
+use EugeneErg\AssertHttp\Failures;
+use EugeneErg\AssertHttp\Problems\Failure;
+use EugeneErg\AssertHttp\Problems\Problem;
 use EugeneErg\Router\Refusals;
 use EugeneErg\Router\Router;
 use EugeneErg\Router\Routes;
@@ -27,7 +29,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
+use Throwable;
 
 /**
  * Where a request comes in: to sync or to a route. Each of them is made when the first request for it comes.
@@ -51,8 +53,29 @@ final class Entry implements RequestHandlerInterface
     {
         $isSync = $this->syncs !== [] && str_starts_with($request->getUri()->getPath(), self::SYNC);
 
-        // @infection-ignore-all to make them for every request is the same, only slower
-        return $isSync ? ($this->sync ??= $this->sync())->handle($request) : ($this->router ??= $this->router())->handle($request);
+        try {
+            // @infection-ignore-all to make them for every request is the same, only slower
+            return $isSync ? ($this->sync ??= $this->sync())->handle($request) : ($this->router ??= $this->router())->handle($request);
+        } catch (Throwable $exception) {
+            return $this->problems()->write($this->problem($exception), $request);
+        }
+    }
+
+    /** What the client did wrong is told to it; of any other failure it learns nothing, and the log everything. */
+    private function problem(Throwable $exception): Problem
+    {
+        if ($exception instanceof Failure) {
+            return $exception->problem();
+        }
+
+        $this->services->get(LoggerInterface::class)->error($exception->getMessage(), ['exception' => $exception]);
+
+        return new Problem(Failures::title(500), 500);
+    }
+
+    private function problems(): ProblemWriter
+    {
+        return $this->given(ProblemWriter::class) ?? new StandardProblems($this->services->get(ResponseFactoryInterface::class), $this->services->get(StreamFactoryInterface::class));
     }
 
     private function sync(): Sync
@@ -69,14 +92,14 @@ final class Entry implements RequestHandlerInterface
             marks: $this->given(Marks::class),
             journal: $this->given(Journal::class),
             signals: $this->given(SignalSender::class),
-            logger: $this->given(LoggerInterface::class) ?? new NullLogger(),
+            logger: $this->services->get(LoggerInterface::class),
             limits: $this->given(Limits::class) ?? new Limits(),
         );
     }
 
     private function router(): Router
     {
-        return new Router($this->routes, $this->services, $this->given(Refusals::class) ?? new BareRefusals($this->services->get(ResponseFactoryInterface::class)));
+        return new Router($this->routes, $this->services, $this->given(Refusals::class) ?? new ProblemRefusals($this->problems()));
     }
 
     /**

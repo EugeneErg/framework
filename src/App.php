@@ -16,7 +16,11 @@ use EugeneErg\Framework\Modules\Asked;
 use EugeneErg\Framework\Modules\Borders;
 use EugeneErg\Framework\Modules\ClassKey;
 use EugeneErg\Framework\Modules\ModuleMap;
+use EugeneErg\Framework\Http\Site;
+use Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
 use LogicException;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7Server\ServerRequestCreator;
 use Psr\Http\Server\RequestHandlerInterface;
 use ReflectionClass;
 use ReflectionException;
@@ -55,6 +59,19 @@ final readonly class App
         $addresses = new Addresses($this->map);
 
         return new Entry($this->services($environment, $addresses->problems), $addresses->routes, $this->map->syncs);
+    }
+
+    /**
+     * Answers the request PHP has come with: all that public/index.php has to do.
+     *
+     * @infection-ignore-all it only reads the globals and writes the answer; what it does with them is of Site
+     */
+    public function serve(Environment $environment): void
+    {
+        $factory = new Psr17Factory();
+        $request = (new ServerRequestCreator($factory, $factory, $factory, $factory))->fromGlobals();
+
+        (new SapiEmitter())->emit((new Site($this, $environment))->handle($request));
     }
 
     /**

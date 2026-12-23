@@ -75,13 +75,13 @@ final class HttpTest extends TestCase
 
         yield [200, Offers::class . ' ', 'GET', '/closed', ['User' => 'anna']];
 
-        yield [403, '', 'GET', '/closed'];
+        yield [403, '{"title":"Forbidden","status":403,"type":"about:blank"}', 'GET', '/closed'];
 
-        yield [404, '', 'GET', '/nothing'];
+        yield [404, '{"title":"Not Found","status":404,"type":"about:blank"}', 'GET', '/nothing'];
 
-        yield [405, '', 'POST', '/health/disk'];
+        yield [405, '{"title":"Method Not Allowed","status":405,"type":"about:blank"}', 'POST', '/health/disk'];
 
-        yield [404, '', 'POST', '/synchro'];
+        yield [404, '{"title":"Not Found","status":404,"type":"about:blank"}', 'POST', '/synchro'];
     }
 
     public function testOneProcessAnswersMany(): void
@@ -220,7 +220,7 @@ final class HttpTest extends TestCase
     {
         $missing = 'It cannot be built: say which class stands for it.';
 
-        yield 'nobody answers' => [["ResponseFactoryInterface: {$missing}"], new App(new MarketModule(static fn(Definition $module) => $module->route('GET', '/', OnlyRoot::class, new ForEveryone())))];
+        yield 'nobody answers' => [["ResponseFactoryInterface: {$missing}", "StreamFactoryInterface: {$missing}"], new App(new MarketModule(static fn(Definition $module) => $module->route('GET', '/', OnlyRoot::class, new ForEveryone())))];
 
         yield 'nobody tells who asks' => [
             ["Accounts: {$missing}", "ResponseFactoryInterface: {$missing}", "StreamFactoryInterface: {$missing}", "UnitOfWork: {$missing}", "Journal: {$missing}"],
