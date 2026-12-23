@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\Framework\Modules;
+
+use Closure;
+use EugeneErg\AssertContainer\Problem;
+
+/**
+ * Tells where a module takes from another what that one does not share, or does not say that it uses it.
+ *
+ * @internal
+ */
+final readonly class Borders
+{
+    public function __construct(private ModuleMap $map) {}
+
+    /**
+     * @param array<string, list<string>> $needs who takes what
+     *
+     * @return list<Problem>
+     */
+    public function problems(array $needs): array
+    {
+        $problems = $this->circles();
+
+        foreach ($this->map->modules() as $module) {
+            foreach ($module->shares() as $class) {
+                if ($this->map->owner($class) !== $module) {
+                    $problems[] = new Problem($module->class, "It shares {$class}, which is not its own.");
+                }
+            }
+
+            foreach ($module->bindings() as [$class]) {
+                $problems = [...$problems, ...$this->crossing($module, $class, "It tells how to make {$class}")];
+            }
+        }
+
+        foreach ($needs as $class => $taken) {
+            $module = $this->taker($class);
+
+            foreach ($taken as $service) {
+                $problems = [...$problems, ...($module === null ? [] : $this->crossing($module, $service, "Its {$class} takes {$service}"))];
+            }
+        }
+
+        return $problems;
+    }
+
+    /** Whose decision it is what the class takes: of the one who chose an implementation or wrote a closure, else of its owner. */
+    private function taker(string $class): ?DefinedModule
+    {
+        $service = $this->map->given[$class] ?? null;
+
+        return \is_string($service) || $service instanceof Closure ? $this->map->maker($class) : $this->map->owner($class);
+    }
+
+    /** @return list<Problem> */
+    private function crossing(DefinedModule $module, string $class, string $what): array
+    {
+        $owner = $this->map->owner($class);
+
+        return match (true) {
+            $owner === null, $owner === $module => [],
+            !isset($owner->shares()[ClassKey::of($class)]) => [new Problem($module->class, "{$what}, which {$owner->class} does not share.")],
+            !isset($module->used()[ClassKey::of($owner->class)]) => [new Problem($module->class, "{$what} of {$owner->class}, but does not say uses({$owner->class}).")],
+            default => [],
+        };
+    }
+
+    /** @return list<Problem> */
+    private function circles(): array
+    {
+        $problems = [];
+        $done = [];
+
+        foreach (array_keys($this->map->modules()) as $key) {
+            $this->follow($key, [], $done, $problems);
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param list<string>          $way
+     * @param array<string, string> $done
+     * @param list<Problem>         $problems
+     */
+    private function follow(string $key, array $way, array &$done, array &$problems): void
+    {
+        $since = array_search($key, $way, true);
+        $modules = $this->map->modules();
+
+        if ($since !== false) {
+            $names = array_map(static fn(string $key): string => $modules[$key]->class ?? $key, [...\array_slice($way, $since), $key]);
+            $problems[] = new Problem($names[0] ?? $key, 'The modules use each other in a circle: ' . implode(' → ', $names) . '.');
+        }
+
+        if (isset($done[$key])) {
+            return;
+        }
+
+        $done[$key] = $key;
+
+        foreach (array_keys(($modules[$key] ?? null)?->used() ?? []) as $used) {
+            $this->follow($used, [...$way, $key], $done, $problems);
+        }
+    }
+}

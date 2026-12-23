@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\Framework\Modules;
+
+use EugeneErg\Framework\Definition;
+use EugeneErg\Framework\Module;
+use Override;
+
+/**
+ * What one module has told about itself.
+ *
+ * @internal
+ */
+final class DefinedModule implements Definition
+{
+    /** @var array<string, class-string<Module>> by the keys of the names, as all the rest here */
+    private array $uses = [];
+
+    /** @var list<array{class-string, array<array-key, mixed>|object|string}> */
+    private array $bound = [];
+
+    /** @var array<string, class-string> */
+    private array $shared = [];
+
+    /** @var array<string, class-string> */
+    private array $settings = [];
+
+    /** @param class-string<Module> $class */
+    private function __construct(public readonly string $class) {}
+
+    public static function of(Module $module): self
+    {
+        $definition = new self($module::class);
+        $module->define($definition);
+
+        return $definition;
+    }
+
+    #[Override]
+    public function uses(string ...$modules): void
+    {
+        foreach ($modules as $module) {
+            $this->uses[ClassKey::of($module)] = $module;
+        }
+    }
+
+    #[Override]
+    public function bind(string $class, array|object|string $service): void
+    {
+        $this->bound[] = [$class, $service];
+    }
+
+    #[Override]
+    public function share(string ...$classes): void
+    {
+        foreach ($classes as $class) {
+            $this->shared[ClassKey::of($class)] = $class;
+        }
+    }
+
+    #[Override]
+    public function settings(string ...$classes): void
+    {
+        foreach ($classes as $class) {
+            $this->settings[ClassKey::of($class)] = $class;
+        }
+    }
+
+    /** @return array<string, class-string<Module>> */
+    public function used(): array
+    {
+        return $this->uses;
+    }
+
+    /** @return list<array{class-string, array<array-key, mixed>|object|string}> in the order they were told, the repeated too */
+    public function bindings(): array
+    {
+        return $this->bound;
+    }
+
+    /** @return array<string, class-string> */
+    public function shares(): array
+    {
+        return $this->shared;
+    }
+
+    /** @return array<string, class-string> */
+    public function settingsClasses(): array
+    {
+        return $this->settings;
+    }
+
+    /** Whether the class is of the namespace of the module, or of one inside it. */
+    public function holds(string $class): bool
+    {
+        $namespace = $this->namespace();
+
+        return $namespace !== '' && str_starts_with(ClassKey::of($class), $namespace);
+    }
+
+    /** With the backslash at the end; empty for a module of no namespace and for an anonymous class, which hold nothing. */
+    public function namespace(): string
+    {
+        $key = str_contains($this->class, '@anonymous') ? '' : ClassKey::of($this->class);
+
+        return substr($key, 0, (int) strrpos("\\{$key}", '\\'));
+    }
+}

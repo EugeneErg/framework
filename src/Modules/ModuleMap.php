@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\Framework\Modules;
+
+use EugeneErg\AssertContainer\Problem;
+use EugeneErg\Framework\Module;
+
+/**
+ * All the modules together: whose a class is, what is given to the container, and what does not agree between them.
+ * It loads no class, so an application pays little for it at every start.
+ *
+ * @internal
+ */
+final readonly class ModuleMap
+{
+    /** @var array<string, DefinedModule> by the keys of the names */
+    private array $modules;
+
+    /** @var array<string, DefinedModule> who has told how to make a service, by the key of the service */
+    private array $makers;
+
+    /** @var array<class-string, array<array-key, mixed>|object|string> */
+    public array $given;
+
+    /** @var array<string, class-string> by the keys of the names */
+    public array $settings;
+
+    /** @var list<Problem> */
+    public array $problems;
+
+    /** @param array<Module> $modules */
+    public function __construct(array $modules)
+    {
+        $defined = $makers = $given = $settings = $problems = $namespaces = [];
+
+        foreach ($modules as $module) {
+            $definition = DefinedModule::of($module);
+            $key = ClassKey::of($definition->class);
+            $namespace = $definition->namespace();
+
+            if (isset($defined[$key])) {
+                $problems[] = new Problem($definition->class, 'It is in the application twice.');
+
+                continue;
+            }
+
+            if ($namespace !== '' && isset($namespaces[$namespace])) {
+                $problems[] = new Problem($definition->class, "It is in one namespace with {$namespaces[$namespace]}: a module owns the classes of its namespace, so give each its own.");
+            }
+
+            $defined[$key] = $definition;
+            $namespaces[$namespace] = $definition->class;
+            $told = $definition->bindings();
+
+            foreach ($definition->settingsClasses() as $class) {
+                $settings[ClassKey::of($class)] = $class;
+                $told[] = [$class, []];
+            }
+
+            foreach ($told as [$class, $service]) {
+                $maker = $makers[ClassKey::of($class)] ?? null;
+
+                if ($maker !== null) {
+                    $problems[] = new Problem(ltrim($class, '\\'), $maker === $definition
+                        ? "{$definition->class} tells twice how to make it."
+                        : "Both {$maker->class} and {$definition->class} tell how to make it: leave it to one of them.");
+
+                    continue;
+                }
+
+                $makers[ClassKey::of($class)] = $definition;
+                $given[$class] = $service;
+            }
+        }
+
+        $this->modules = $defined;
+        $this->makers = $makers;
+        $this->given = $given;
+        $this->settings = $settings;
+        $this->problems = [...$problems, ...$this->absent()];
+    }
+
+    /** @return array<string, DefinedModule> */
+    public function modules(): array
+    {
+        return $this->modules;
+    }
+
+    public function maker(string $class): ?DefinedModule
+    {
+        return $this->makers[ClassKey::of($class)] ?? null;
+    }
+
+    /**
+     * The module of the innermost namespace the class is in; for a class of a library, the module that has told how to
+     * make it. A class of a library nobody has told about is of no module, and is free for all.
+     */
+    public function owner(string $class): ?DefinedModule
+    {
+        $owner = null;
+
+        foreach ($this->modules as $module) {
+            if ($module->holds($class) && ($owner === null || $owner->holds($module->class))) {
+                $owner = $module;
+            }
+        }
+
+        return $owner ?? $this->maker($class);
+    }
+
+    /** @return list<Problem> */
+    private function absent(): array
+    {
+        $problems = [];
+
+        foreach ($this->modules as $module) {
+            foreach ($module->used() as $key => $used) {
+                if (!isset($this->modules[$key])) {
+                    $problems[] = new Problem($module->class, "It uses {$used}, which is not in the application: add it to new App(...).");
+                }
+            }
+        }
+
+        return $problems;
+    }
+}
