@@ -73,7 +73,7 @@ A class or an interface of a library that a module shares may be taken without `
 | Module | What it gives | What it takes from the environment |
 | --- | --- | --- |
 | `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
-| `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), and `Requests` | |
+| `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), `Requests` and the format of the errors | |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the access `SignedIn` for a route; who asks, for sync; the command `sign-in:forget` | |
 
@@ -182,7 +182,7 @@ All of them are answered in one format, `application/problem+json` of RFC 9457:
 | an exception that is a `Failure` of assert-http, as `FailureException` with `#[Status(409)]` | its status and its text |
 | any other exception | 500 without a word about the reason: that goes to the log |
 
-Your clients expect another format? Bind a `ProblemWriter` of yours. Only the refusals of the router differ? Bind its `Refusals`.
+Your clients expect another format? In a module of yours say `uses(WebModule::class)` and bind a `ProblemWriter`. Only the refusals of the router differ? Bind its `Refusals`.
 
 The log is `LoggerInterface`. Until a module binds it, that is the log of PHP: the exceptions are written with their messages and places, and without the traces, for those hold the arguments.
 

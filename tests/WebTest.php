@@ -113,10 +113,12 @@ final class WebTest extends TestCase
                 return new Response($problem->status, [], "{$request->getUri()->getPath()} {$problem->title}");
             }
         };
-        $entry = self::app(static function (Definition $module) use ($log, $problems): void {
+        $app = self::app(static function (Definition $module) use ($log, $problems): void {
             $module->bind(LoggerInterface::class, $log);
             $module->bind(ProblemWriter::class, $problems);
-        })->http(new Environment([]));
+        });
+        self::assertSame([], array_map(static fn(Wiring $problem): string => $problem->text(), $app->check()->problems));
+        $entry = $app->http(new Environment([]));
 
         self::assertSame('/till/book Internal Server Error', (string) $entry->handle(self::pay(13))->getBody());
         self::assertSame('/nothing Not Found', (string) $entry->handle(new ServerRequest('GET', '/nothing'))->getBody());
