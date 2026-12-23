@@ -16,9 +16,9 @@ final class Server
     private array $pipes = [];
 
     /** @throws RuntimeException */
-    public function __construct(Driver $driver)
+    public function __construct(Driver $driver, string $script = __DIR__ . '/worker.php')
     {
-        $process = proc_open([PHP_BINARY, __DIR__ . '/worker.php'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $pipes, null, ['DRIVER' => $driver->value] + getenv());
+        $process = proc_open([PHP_BINARY, $script], [['pipe', 'r'], ['pipe', 'w'], STDERR], $pipes, null, ['DRIVER' => $driver->value] + getenv());
         $this->process = \is_resource($process) ? $process : throw new RuntimeException('The process has not started.');
         $this->pipes = $pipes;
 
@@ -33,7 +33,7 @@ final class Server
     }
 
     /**
-     * @param array<string, mixed> $request
+     * @param array<mixed> $request
      *
      * @throws RuntimeException
      */

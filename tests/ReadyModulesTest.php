@@ -5,6 +5,28 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Tests;
 
 use Closure;
+use ArrayObject;
+use Override;
+use SensitiveParameter;
+use EugeneErg\Auths\Otp\CodeSenderInterface;
+use EugeneErg\Auths\Otp\Otp;
+use EugeneErg\Auths\Otp\ChallengeRepositoryInterface;
+use EugeneErg\Auths\Identity\Identities;
+use EugeneErg\Auths\Identity\AttachResult;
+use EugeneErg\Auths\Identity\IdentityRepositoryInterface;
+use EugeneErg\Auths\OAuth\AuthorizationRepositoryInterface;
+use EugeneErg\Auths\Inbound\InboundRequestRepositoryInterface;
+use EugeneErg\Auths\Password\AttemptRepositoryInterface;
+use EugeneErg\Auths\ValueObjects\Action;
+use EugeneErg\Auths\ValueObjects\ChannelAddress;
+use EugeneErg\Auths\ValueObjects\ProviderType;
+use EugeneErg\Auths\ValueObjects\UserId;
+use EugeneErg\Framework\SignIn\SignInModule;
+use EugeneErg\Framework\SignIn\DatabaseChallenges;
+use EugeneErg\Framework\SignIn\DatabaseIdentities;
+use EugeneErg\Framework\SignIn\DatabaseAuthorizations;
+use EugeneErg\Framework\SignIn\DatabaseInboundRequests;
+use EugeneErg\Framework\SignIn\DatabaseAttempts;
 use DateTimeImmutable;
 use EugeneErg\AssertConsole\MemoryOutput;
 use EugeneErg\AssertEnv\Environment;
@@ -88,6 +110,80 @@ final class ReadyModulesTest extends TestCase
         self::assertSame(['Commands and ids: 1, marks: 1.'], self::told($app, $environment, 'sync:forget'));
         self::assertSame(['Commands and ids: 2, marks: 0.'], self::told($app, $environment, 'sync:forget', '--days=1'));
         self::assertSame(['--days must be greater than or equal to 1'], self::told($app, $environment, 'sync:forget', '--days=0'));
+    }
+
+    #[DataProvider('provideSyncKeepsItsCommandsInTheDatabaseCases')]
+    public function testAModuleSignsInByACode(Driver $driver): void
+    {
+        $database = new SyncDatabase($driver);
+        $database->clear();
+        $sent = new ArrayObject();
+        $sender = new readonly class ($sent) implements CodeSenderInterface {
+            /** @param ArrayObject<int, string> $sent */
+            public function __construct(private ArrayObject $sent) {}
+
+            #[Override]
+            public function send(ChannelAddress $address, #[SensitiveParameter] string $code, Action $action, DateTimeImmutable $expiresAt): void
+            {
+                $this->sent->append($code);
+            }
+        };
+        $app = new App(new DatabaseModule(), new SignInModule(), new MarketModule(static function (Definition $module) use ($sender): void {
+            $module->bind(Otp::class, static fn(ChallengeRepositoryInterface $challenges, ClockInterface $clock): Otp => new Otp(new ProviderType('email'), $sender, $challenges, $clock, str_repeat('s', 32)));
+            $module->share(Otp::class);
+        }));
+        $environment = self::environment($driver);
+        self::assertSame([], $app->check($environment)->problems);
+        self::assertSame(['sign-in:tables', 'Done.'], self::told($app, $environment, 'migrate'));
+
+        $services = $app->start($environment);
+        $otp = $services->get(Otp::class);
+        $identities = $services->get(Identities::class);
+        $started = $otp->start(new ChannelAddress('anna@example.com'), new Action('sign-in'));
+        $proof = $otp->verify($started->id, $sent[0] ?? '', new Action('sign-in'));
+        self::assertNull($identities->ownerOf($proof));
+        self::assertSame(AttachResult::Attached, $identities->attach(new UserId('5'), $proof));
+        self::assertSame('5', $identities->ownerOf($proof)?->value);
+    }
+
+    public function testNoStorageOfSignInsIsForgotten(): void
+    {
+        $services = (new App(new DatabaseModule(), new SignInModule()))->start(self::environment(Driver::PostgreSql));
+
+        self::assertInstanceOf(DatabaseChallenges::class, $services->get(ChallengeRepositoryInterface::class));
+        self::assertInstanceOf(DatabaseIdentities::class, $services->get(IdentityRepositoryInterface::class));
+        self::assertInstanceOf(DatabaseAuthorizations::class, $services->get(AuthorizationRepositoryInterface::class));
+        self::assertInstanceOf(DatabaseInboundRequests::class, $services->get(InboundRequestRepositoryInterface::class));
+        self::assertInstanceOf(DatabaseAttempts::class, $services->get(AttemptRepositoryInterface::class));
+    }
+
+    public function testOldCodesAndAttemptsAreForgotten(): void
+    {
+        $database = new SyncDatabase(Driver::PostgreSql);
+        $database->clear();
+        $app = new App(new DatabaseModule(), new SignInModule(), new SharedModule(static function (Definition $module): void {
+            $module->bind(ClockInterface::class, Watch::class);
+            $module->share(ClockInterface::class);
+        }));
+        $environment = self::environment(Driver::PostgreSql);
+        self::told($app, $environment, 'migrate');
+        // the clock of the test is at 2026-01-02 03:04:05
+        [$old, $kept, $over, $alive] = ['2025-12-31 03:04:04+00', '2025-12-31 03:04:05+00', '2026-01-02 03:04:04+00', '2026-01-02 03:04:05+00'];
+
+        foreach ([$old, $kept] as $time) {
+            $database->pdo->exec("INSERT INTO auth_challenges VALUES ('{$time}', 'email', 'a', 'a', NULL, 'h', 0, false, '{$time}', '{$time}')");
+            $database->pdo->exec("INSERT INTO auth_attempts (login_hash, created_at) VALUES ('h', '{$time}')");
+            $database->pdo->exec("INSERT INTO auth_limits VALUES ('{$time}', '{$time}')");
+        }
+
+        foreach ([$over, $alive] as $time) {
+            $database->pdo->exec("INSERT INTO auth_authorizations VALUES ('{$time}', 'b', 'google', 'a', NULL, 'u', '{$time}', '{$time}')");
+            $database->pdo->exec("INSERT INTO auth_requests VALUES ('{$time}', '{$time}', 'telegram', 'a', NULL, NULL, NULL, '{$time}', '{$time}')");
+        }
+
+        self::assertSame(['Removed: 5.'], self::told($app, $environment, 'sign-in:forget'));
+        self::assertSame(['Removed: 3.'], self::told($app, $environment, 'sign-in:forget', '--days=1'));
+        self::assertSame(['--days must be greater than or equal to 1'], self::told($app, $environment, 'sign-in:forget', '--days=0'));
     }
 
     public function testTheConnectionIsOneAndIsOpenedWhenItIsAskedFor(): void

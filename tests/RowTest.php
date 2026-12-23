@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace EugeneErg\Framework\Tests\Sync;
+namespace EugeneErg\Framework\Tests;
 
 use Closure;
-use EugeneErg\Framework\Sync\Row;
+use DateTimeImmutable;
+use EugeneErg\Framework\Database\Row;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,5 +44,7 @@ final class RowTest extends TestCase
         yield ['The column integer must hold a text.', static fn(Row $row): ?string => $row->textOrNull('integer')];
 
         yield ['The column text must hold an integer.', static fn(Row $row): int => $row->integer('text')];
+
+        yield ['The column text must hold a moment.', static fn(Row $row): DateTimeImmutable => $row->moment('text')];
     }
 }

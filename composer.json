@@ -15,6 +15,7 @@
         "eugene-erg/assert-console": "^0.1",
         "eugene-erg/assert-container": "^0.2.2",
         "eugene-erg/assert-env": "^0.1",
+        "eugene-erg/auths": "^0.2",
         "eugene-erg/migrations": "^0.1",
         "eugene-erg/router": "^0.1",
         "eugene-erg/sync": "^0.1",

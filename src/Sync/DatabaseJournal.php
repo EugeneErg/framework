@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework\Sync;
 
+use EugeneErg\Framework\Database\Row;
 use DateTimeImmutable;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
