@@ -6,6 +6,7 @@ namespace EugeneErg\Framework\Modules;
 
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
+use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
 use Override;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -34,6 +35,12 @@ final class DefinedModule implements Definition
 
     /** @var list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
     private array $routes = [];
+
+    /** @var array<string, class-string> */
+    private array $commands = [];
+
+    /** @var array<string, class-string<Migration>> */
+    private array $migrations = [];
 
     /** @param class-string<Module> $class */
     private function __construct(public readonly string $class) {}
@@ -88,6 +95,34 @@ final class DefinedModule implements Definition
     public function route(string $method, string $path, string $handler, Access|string $access): void
     {
         $this->routes[] = [$method, $path, $handler, $access];
+    }
+
+    #[Override]
+    public function command(string ...$commands): void
+    {
+        foreach ($commands as $class) {
+            $this->commands[ClassKey::of($class)] = $class;
+        }
+    }
+
+    #[Override]
+    public function migrations(string ...$migrations): void
+    {
+        foreach ($migrations as $class) {
+            $this->migrations[ClassKey::of($class)] = $class;
+        }
+    }
+
+    /** @return array<string, class-string> */
+    public function commands(): array
+    {
+        return $this->commands;
+    }
+
+    /** @return array<string, class-string<Migration>> in the order they are to be done */
+    public function changes(): array
+    {
+        return $this->migrations;
     }
 
     /** @return array<string, class-string> */

@@ -7,6 +7,7 @@ namespace EugeneErg\Framework\Modules;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
+use EugeneErg\Migrations\Migration;
 
 /**
  * All the modules together: whose a class is, what is given to the container, and what does not agree between them.
@@ -31,13 +32,19 @@ final readonly class ModuleMap
     /** @var list<class-string> what is given to sync */
     public array $syncs;
 
+    /** @var array<string, class-string> of the console, by the keys of the names */
+    public array $commands;
+
+    /** @var array<string, class-string<Migration>> by the keys of the names, in the order they are to be done */
+    public array $migrations;
+
     /** @var list<Problem> */
     public array $problems;
 
     /** @param array<Module> $modules */
     public function __construct(array $modules)
     {
-        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = [];
+        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $commands = [];
 
         foreach ($modules as $module) {
             $definition = DefinedModule::of($module);
@@ -58,6 +65,7 @@ final readonly class ModuleMap
             $namespaces[$namespace] = $definition->class;
             $told = $definition->bindings();
             $syncs += $definition->syncs();
+            $commands += $definition->commands();
 
             foreach ($definition->settingsClasses() as $class) {
                 $settings[ClassKey::of($class)] = $class;
@@ -90,6 +98,8 @@ final readonly class ModuleMap
         $this->given = $given;
         $this->settings = $settings;
         $this->syncs = array_values($syncs);
+        $this->commands = $commands;
+        $this->migrations = $this->changes();
         $this->problems = [...$problems, ...$this->absent()];
     }
 
@@ -119,6 +129,30 @@ final readonly class ModuleMap
         }
 
         return $owner ?? $this->maker($class);
+    }
+
+    /**
+     * Those of a module go after those of the modules it uses: its tables may refer to theirs.
+     *
+     * @return array<string, class-string<Migration>>
+     */
+    private function changes(): array
+    {
+        $changes = $done = [];
+        $follow = function (string $key) use (&$follow, &$changes, &$done): void {
+            $module = $this->modules[$key] ?? null;
+
+            if ($module === null || isset($done[$key])) {
+                return;
+            }
+
+            $done[$key] = $key;
+            array_map($follow, array_keys($module->used()));
+            $changes += $module->changes();
+        };
+        array_map($follow, array_keys($this->modules));
+
+        return $changes;
     }
 
     /** @return list<Problem> */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework;
 
+use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -48,4 +49,14 @@ interface Definition
      * @param Access|class-string<Access>           $access  who may open it; new ForEveryone() says aloud that all may
      */
     public function route(string $method, string $path, string $handler, Access|string $access): void;
+
+    /** @param class-string ...$commands of the console, with #[Command] of assert-console */
+    public function command(string ...$commands): void;
+
+    /**
+     * The changes of the database, in the order they are to be done. Those of the modules this one uses are done before.
+     *
+     * @param class-string<Migration> ...$migrations of eugene-erg/migrations; all of them, the old ones too
+     */
+    public function migrations(string ...$migrations): void;
 }
