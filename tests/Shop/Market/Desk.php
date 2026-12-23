@@ -10,5 +10,8 @@ use EugeneErg\Sync\Commands\Context;
 final readonly class Desk
 {
     #[Command('close')]
-    public function close(Context $context): void {}
+    public function close(Context $context): void
+    {
+        $context->nothingChanged();
+    }
 }

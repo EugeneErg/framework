@@ -51,7 +51,7 @@ final readonly class Asked
         }
 
         foreach ($routes->all as $route) {
-            $classes[] = ResponseFactoryInterface::class;
+            array_push($classes, ResponseFactoryInterface::class, StreamFactoryInterface::class);
             $wrong = (new Routes($route))->problems();
 
             if ($wrong === []) {

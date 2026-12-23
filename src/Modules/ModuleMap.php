@@ -9,7 +9,9 @@ use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
 use EugeneErg\Framework\SystemClock;
 use EugeneErg\Migrations\Migration;
+use EugeneErg\Framework\ErrorLog;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * All the modules together: whose a class is, what is given to the container, and what does not agree between them.
@@ -112,6 +114,10 @@ final readonly class ModuleMap
 
         if (!isset($makers[ClassKey::of(ClockInterface::class)])) {
             $given[ClockInterface::class] = SystemClock::class;
+        }
+
+        if (!isset($makers[ClassKey::of(LoggerInterface::class)])) {
+            $given[LoggerInterface::class] = ErrorLog::class;
         }
 
         $this->modules = $defined;

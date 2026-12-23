@@ -12,6 +12,7 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Settings and secrets | [eugene-erg/assert-env](https://github.com/EugeneErg/assert-env) |
 | Data and commands of the front | [eugene-erg/sync](https://github.com/EugeneErg/sync) |
 | Addresses of their own | [eugene-erg/router](https://github.com/EugeneErg/router) |
+| The input and the errors | [eugene-erg/assert-http](https://github.com/EugeneErg/assert-http) |
 | Who somebody is, and that he has signed in | [eugene-erg/auths](https://github.com/EugeneErg/auths), [eugene-erg/sessions](https://github.com/EugeneErg/sessions) |
 | Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
 | Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) |
@@ -26,7 +27,8 @@ One file lists the modules. The site, the console and the tests take it:
 ```php
 // app.php
 return new App(
-    new DatabaseModule(),   // ready modules of the framework
+    new WebModule(),        // ready modules of the framework
+    new DatabaseModule(),
     new SyncModule(),
     new SignInModule(),
     new SharedModule(),     // your own
@@ -71,12 +73,13 @@ A class or an interface of a library that a module shares may be taken without `
 | Module | What it gives | What it takes from the environment |
 | --- | --- | --- |
 | `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
+| `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), and `Requests` | |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the access `SignedIn` for a route; who asks, for sync; the command `sign-in:forget` | |
 
 They only join the libraries, so there is nothing to configure in them. Not all of one suits you?
 
-- **A part of it**: bind that contract in a module of yours. `SyncModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
+- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
@@ -133,34 +136,61 @@ The time comes from `Psr\Clock\ClockInterface`: the clock of the server in UTC, 
 
 ```php
 // public/index.php
-use Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
-use Nyholm\Psr7\Factory\Psr17Factory;
-use Nyholm\Psr7Server\ServerRequestCreator;
+require __DIR__ . '/../vendor/autoload.php';
 
-$psr17 = new Psr17Factory();
-$app = (require __DIR__ . '/../app.php')->http(new Environment(getenv()));
-
-(new SapiEmitter())->emit($app->handle((new ServerRequestCreator($psr17, $psr17, $psr17, $psr17))->fromGlobals()));
+(require __DIR__ . '/../app.php')->serve(new Environment(getenv()));
 ```
 
-The packages for PSR-7 and for the output are of your choice; these are `nyholm/psr7`, `nyholm/psr7-server` and `laminas/laminas-httphandlerrunner`.
+`serve()` reads the request, answers it and writes the answer. `http()` gives the same application as a handler of PSR-15: for the tests, for a server that lives long, and for a place inside of another application.
 
 **`sync()`** names the classes with the attributes of [sync](https://github.com/EugeneErg/sync). They are answered under `/sync/`, whatever module they are of.
 
 **`route()`** is for what does not go through sync: a webhook, a file, the check of health. The last argument says who may open the address and cannot be left out; `new ForEveryone()` says aloud that all may. See [router](https://github.com/EugeneErg/router).
 
-What HTTP needs is bound by one of your modules, as any other service:
+### The input
+
+A class says where every field is and what it may be, by the attributes of [assert-http](https://github.com/EugeneErg/assert-http) and [Assert](https://github.com/EugeneErg/assert):
 
 ```php
-$module->bind(ResponseFactoryInterface::class, Psr17Factory::class);
-$module->bind(StreamFactoryInterface::class, Psr17Factory::class);
+final readonly class PayOrder
+{
+    public function __construct(#[Path] public string $order, #[Positive] public int $sum) {}
+}
 
-$module->bind(Accounts::class, Visitors::class);           // who asks: a class of yours, when there is no SignInModule
+final readonly class Pay implements RequestHandlerInterface
+{
+    public function __construct(private Requests $requests, private ResponseFactoryInterface $responses) {}
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $input = $this->requests->read($request, PayOrder::class);   // or the client gets 422 with its fields
+        // ...
+    }
+}
 ```
 
-Where sync keeps its journal and marks, `SyncModule` tells.
+`Requests` and the factories of PSR-17 come from `Http\WebModule`.
 
-`Refusals`, `Hydrator`, `SignalSender`, `LoggerInterface` and `Limits` may be bound too. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
+### Errors
+
+All of them are answered in one format, `application/problem+json` of RFC 9457:
+
+| What happened | The answer |
+| --- | --- |
+| no such address, another method, closed | 404, 405, 401 or 403 |
+| the input breaks the rules, or cannot be read | 422 with the fields, or 400 |
+| an exception that is a `Failure` of assert-http, as `FailureException` with `#[Status(409)]` | its status and its text |
+| any other exception | 500 without a word about the reason: that goes to the log |
+
+Your clients expect another format? Bind a `ProblemWriter` of yours. Only the refusals of the router differ? Bind its `Refusals`.
+
+The log is `LoggerInterface`. Until a module binds it, that is the log of PHP: the exceptions are written with their messages and places, and without the traces, for those hold the arguments.
+
+### What else may be bound
+
+`Accounts` tells sync who asks: a class of yours, when there is no `SignInModule`. Where sync keeps its journal and marks, `SyncModule` tells.
+
+`Hydrator`, `SignalSender` and `Limits` may be bound too. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
 
 One process may answer many requests: who asks is never kept in a service, it comes with the request.
 

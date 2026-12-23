@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\Framework\Http;
+
+use EugeneErg\Framework\Definition;
+use EugeneErg\Framework\Module;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Override;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+
+/** What a site needs for its requests and answers: the messages of PSR-7. */
+final readonly class WebModule implements Module
+{
+    #[Override]
+    public function define(Definition $module): void
+    {
+        $module->offer(ResponseFactoryInterface::class, Psr17Factory::class);
+        $module->offer(StreamFactoryInterface::class, Psr17Factory::class);
+        $module->share(ResponseFactoryInterface::class, StreamFactoryInterface::class, Requests::class);
+    }
+}
