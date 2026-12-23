@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Enum\IsolationLevel;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Query\Statement;
 use LogicException;
 
 /**
@@ -21,12 +21,12 @@ final readonly class Limits
     public function __construct(private Connection $connection, private SignInTables $tables) {}
 
     /**
-     * @param string      $name  whose limit it is
-     * @param SelectQuery $count how many there are already
+     * @param string    $name  whose limit it is
+     * @param Statement $count how many there are already
      *
      * @return bool whether it was added
      */
-    public function add(string $name, DateTimeImmutable $now, SelectQuery $count, int $limit, InsertQuery $new): bool
+    public function add(string $name, DateTimeImmutable $now, Statement $count, int $limit, InsertQuery $new): bool
     {
         $this->demandNoTransaction();
 
