@@ -2,7 +2,7 @@
 
 A PHP framework assembled from independent libraries: explicit modules, the whole wiring checked before the first request, no facades and no global state.
 
-> **Here are the modules, the settings, the check and HTTP.** The console and migrations are being designed. Nothing is stable before 1.0.
+> **Here are the modules, the settings, the check, HTTP, the console and migrations.** Background jobs are being designed. Nothing is stable before 1.0.
 
 ## Built from
 
@@ -10,10 +10,12 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | --- | --- |
 | Services and the check of their wiring | [eugene-erg/assert-container](https://github.com/EugeneErg/assert-container) |
 | Settings and secrets | [eugene-erg/assert-env](https://github.com/EugeneErg/assert-env) |
-
-The libraries know nothing about the framework and work without it.
 | Data and commands of the front | [eugene-erg/sync](https://github.com/EugeneErg/sync) |
 | Addresses of their own | [eugene-erg/router](https://github.com/EugeneErg/router) |
+| Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
+| Changes of the database, when there is one | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
+
+The libraries know nothing about the framework and work without it.
 
 ## An application
 
@@ -43,6 +45,8 @@ final class CatalogModule implements Module
         $module->share(CategoryNames::class);                            // what others may take
         $module->sync(Categories::class);                                // data and commands for the front
         $module->route('GET', '/export/{name}', Export::class, OnlyStaff::class);
+        $module->command(RebuildTree::class);                            // php console categories:rebuild
+        $module->migrations(CreateCategories::class, AddDepth::class);   // changes of the database
     }
 }
 ```
@@ -89,7 +93,42 @@ $module->bind(Marks::class, DatabaseMarks::class);
 
 One process may answer many requests: who asks is never kept in a service, it comes with the request.
 
+## The console
+
+```php
+#!/usr/bin/env php
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
+exit((require __DIR__ . '/app.php')->console(new Environment(getenv()))->run($argv));
+```
+
+**`command()`** names the classes with `#[Command]` of [assert-console](https://github.com/EugeneErg/assert-console): the arguments of a command are a class with the rules of Assert. `php console` lists all of them, `php console categories:rebuild --help` tells of one.
+
+The services are made when a command needs them. The list, the help and `check` work without the environment of the application.
+
+| A command of the framework | What it does |
+| --- | --- |
+| `check` | what `check()` below does; with `--settings` it checks the values of the environment too. The exit code is `1` when something is wrong |
+| `migrate` | does the migrations that are not done yet |
+| `migrate:status` | tells which are done |
+| `migrate:assume <names>...` | writes down as done what the database has already |
+| `migrate:settle <name> --done` | tells about a step that was interrupted; `--done=false` to do it again |
+
+## Migrations
+
+```bash
+composer require eugene-erg/migrations
+```
+
+**`migrations()`** names the changes of the database, [as that library has them](https://github.com/EugeneErg/migrations), in the order they are to be done. All of them stay in the list, the old ones too. The migrations of a module go after those of the modules it uses, for its tables may refer to theirs; so the order of the modules in `new App(...)` does not matter.
+
+They are services: what a migration needs goes to its constructor. One of your modules binds `EugeneErg\PreparerPdo\Connection` and `Psr\Clock\ClockInterface`. The commands `migrate…` are in the console when at least one module has a migration.
+
 ## The check
+
+In the console it is `php console check`, and in the code:
 
 ```php
 $report = (require 'app.php')->check();   // in CI: nothing is made, no database is needed
@@ -107,7 +146,8 @@ foreach ($report->problems as $problem) {
 | A module takes from one it does not name | `… but does not say uses(CatalogModule).` |
 | Modules use each other | `The modules use each other in a circle: CatalogModule → MarketModule → CatalogModule.` |
 | A handler or an access is of a wrong class, two routes are for the same requests | `GET /a: X is no …\RequestHandlerInterface.` |
-| Commands with nowhere to remember them | `Journal: It cannot be built: say which class stands for it.` |
+| A class without `#[Command]` or two commands of one name | `Both ImportBooks and ImportFilms are the command import.` |
+| Commands of sync with nowhere to remember them | `Journal: It cannot be built: say which class stands for it.` |
 | A class asks for the container | `name what it needs in its constructor` |
 
 The values of the settings are checked by `check(new Environment(...))`, and at every `start()`: the application does not start with a wrong one, and tells all of them at once. A binding repeated and a module that is not there do not let it start either.

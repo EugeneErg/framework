@@ -11,16 +11,19 @@
     ],
     "require": {
         "php": "^8.3",
+        "eugene-erg/assert-console": "^0.1",
         "eugene-erg/assert-container": "^0.2.2",
         "eugene-erg/assert-env": "^0.1",
         "eugene-erg/router": "^0.1",
         "eugene-erg/sync": "^0.1",
+        "psr/container": "^2.0",
         "psr/http-factory": "^1.0",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
         "psr/log": "^3.0"
     },
     "require-dev": {
+        "eugene-erg/migrations": "^0.1",
         "friendsofphp/php-cs-fixer": "^3.95",
         "infection/infection": "^0.31",
         "nyholm/psr7": "^1.8",
@@ -30,6 +33,9 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^12.0"
+    },
+    "suggest": {
+        "eugene-erg/migrations": "For the migrations of the modules and the commands that do them"
     },
     "autoload": {
         "psr-4": {

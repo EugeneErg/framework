@@ -23,6 +23,10 @@ parameters:
     rememberPossiblyImpureFunctionValues: false
     checkDynamicProperties: true
     reportStaticMethodSignatures: true
+    ignoreErrors:
+        # a test fails by an exception, as it should
+        - identifier: missingType.checkedException
+          path: tests/*
     exceptions:
         check:
             missingCheckedExceptionInThrows: true

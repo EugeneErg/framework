@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework\Modules;
 
+use EugeneErg\AssertConsole\Console;
 use EugeneErg\AssertContainer\Problem;
+use EugeneErg\Framework\Console\Entry;
+use EugeneErg\Migrations\Migration;
+use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Router\Routes;
 use EugeneErg\Sync\Attributes\Command;
 use EugeneErg\Sync\Attributes\ListOf;
@@ -16,6 +20,8 @@ use EugeneErg\Sync\Contracts\UnitOfWork;
 use EugeneErg\Sync\Schema\Compiler;
 use EugeneErg\Sync\Schema\InvalidSchema;
 use EugeneErg\Sync\Sync;
+use Psr\Clock\ClockInterface;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use ReflectionClass;
@@ -36,7 +42,7 @@ final readonly class Asked
     /** @var list<Problem> */
     public array $problems;
 
-    public function __construct(ModuleMap $map, Routes $routes)
+    public function __construct(ModuleMap $map, Routes $routes, ContainerInterface $services)
     {
         $classes = $problems = [];
 
@@ -73,6 +79,24 @@ final readonly class Asked
             } catch (InvalidSchema $exception) {
                 $problems[] = new Problem(Sync::class, $exception->getMessage());
             } catch (ReflectionException) { // there is no such class: the container tells it
+            }
+        }
+
+        foreach ($map->commands as $class) {
+            if ((new Console($services, [$class]))->problems() === []) {
+                $classes[] = $class;
+            }
+        }
+
+        foreach ((new Console($services, Entry::commands($map)))->problems() as $problem) {
+            $problems[] = new Problem(Console::class, $problem);
+        }
+
+        foreach ($map->migrations as $class) {
+            array_push($classes, Connection::class, ClockInterface::class, $class);
+
+            if (class_exists($class) && !is_a($class, Migration::class, true)) {
+                $problems[] = new Problem($class, 'It is given to the migrations, but is no ' . Migration::class . '.');
             }
         }
 

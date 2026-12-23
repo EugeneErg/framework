@@ -40,6 +40,14 @@ final readonly class Borders
                 $problems = [...$problems, ...$this->crossing($module, $class, "It gives sync {$class}")];
             }
 
+            foreach ($module->commands() as $class) {
+                $problems = [...$problems, ...$this->crossing($module, $class, "It gives the console {$class}")];
+            }
+
+            foreach ($module->changes() as $class) {
+                $problems = [...$problems, ...$this->crossing($module, $class, "It gives the migrations {$class}")];
+            }
+
             foreach ($module->routes() as [$method, $path, $handler, $access]) {
                 $problems = [
                     ...$problems,

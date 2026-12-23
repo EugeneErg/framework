@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework;
 
+use EugeneErg\AssertConsole\Output;
+use EugeneErg\AssertConsole\StandardOutput;
 use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\AssertEnv\Environment;
+use EugeneErg\Framework\Console\Entry as Commands;
 use EugeneErg\Framework\Http\Entry;
 use EugeneErg\Framework\Modules\Addresses;
 use EugeneErg\Framework\Modules\Asked;
@@ -55,6 +58,15 @@ final readonly class App
     }
 
     /**
+     * The commands of the modules and those of the framework. The services are made when a command needs them, so the
+     * list of the commands and "check" do without an environment.
+     */
+    public function console(Environment $environment, Output $output = new StandardOutput()): Commands
+    {
+        return new Commands($this, $this->map, $environment, $output);
+    }
+
+    /**
      * Checks the whole application: the wiring of its services, the borders of its modules, its addresses and what it gives
      * to sync. Nothing is made and nothing is connected to, so it is for CI. The values of the settings are checked only
      * with an environment.
@@ -62,8 +74,9 @@ final readonly class App
     public function check(?Environment $environment = null): Report
     {
         $addresses = new Addresses($this->map);
-        $asked = new Asked($this->map, $addresses->routes);
-        $inspection = (new Container($this->map->given))->inspect(...$asked->classes);
+        $services = new Container($this->map->given);
+        $asked = new Asked($this->map, $addresses->routes, $services);
+        $inspection = $services->inspect(...$asked->classes);
         $wiring = array_filter( // what the settings need comes from the environment: it is told below
             $inspection->problems,
             fn(Problem $problem): bool => array_intersect_key($this->map->settings, array_flip(array_map(ClassKey::of(...), [$problem->class, ...$problem->chain]))) === [],
