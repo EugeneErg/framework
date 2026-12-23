@@ -97,7 +97,10 @@ final class ReadyModulesTest extends TestCase
 
         self::assertSame($services->get(Connection::class), $services->get(Connection::class));
         self::assertSame([], $app->check()->problems);
-        $app->start(new Environment(['DATABASE_DSN' => 'pgsql:host=127.0.0.1;port=1']));
+
+        $services = $app->start(new Environment(['DATABASE_DSN' => 'pgsql:host=127.0.0.1;port=1']));
+        $this->expectExceptionMessageMatches('/SQLSTATE/'); // nobody is there; and a database may be without a password
+        $services->get(Connection::class);
     }
 
     public function testAnotherModuleMayGiveTheConnection(): void
