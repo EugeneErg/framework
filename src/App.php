@@ -10,6 +10,8 @@ use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\Console\Entry as Commands;
+use EugeneErg\Framework\Http\Around;
+use EugeneErg\Framework\Cors\Cors;
 use EugeneErg\Framework\Http\Entry;
 use EugeneErg\Framework\Modules\Addresses;
 use EugeneErg\Framework\Modules\Asked;
@@ -58,7 +60,10 @@ final readonly class App
     {
         $addresses = new Addresses($this->map);
 
-        return new Entry($this->services($environment, $addresses->problems), $addresses->routes, $this->map->syncs);
+        $services = $this->services($environment, $addresses->problems);
+        $entry = new Entry($services, $addresses->routes, $this->map->syncs);
+
+        return isset($this->map->given[Cors::class]) ? new Around($services->get(Cors::class), $entry) : $entry;
     }
 
     /**

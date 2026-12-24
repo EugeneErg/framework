@@ -14,6 +14,7 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Addresses of their own | [eugene-erg/router](https://github.com/EugeneErg/router) |
 | The input and the errors | [eugene-erg/assert-http](https://github.com/EugeneErg/assert-http) |
 | Who somebody is, and that he has signed in | [eugene-erg/auths](https://github.com/EugeneErg/auths), [eugene-erg/sessions](https://github.com/EugeneErg/sessions) |
+| A front on another domain | [chubbyphp/chubbyphp-cors](https://github.com/chubbyphp/chubbyphp-cors) |
 | Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
 | Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) |
 | Changes of the database | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
@@ -74,10 +75,11 @@ A class or an interface of a library that a module shares may be taken without `
 | --- | --- | --- |
 | `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
 | `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), `Requests` and the format of the errors | |
+| `Cors\CorsModule` | a front on another domain may ask the application, by [chubbyphp-cors](https://github.com/chubbyphp/chubbyphp-cors) | `CORS_ORIGINS` |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the access `SignedIn` for a route; who asks, for sync; the command `sign-in:forget` | |
 
-They only join the libraries, so there is nothing to configure in them. Not all of one suits you?
+They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
 - **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
@@ -185,6 +187,26 @@ All of them are answered in one format, `application/problem+json` of RFC 9457:
 Your clients expect another format? In a module of yours say `uses(WebModule::class)` and bind a `ProblemWriter`. Only the refusals of the router differ? Bind its `Refusals`.
 
 The log is `LoggerInterface`. Until a module binds it, that is the log of PHP: the exceptions are written with their messages and places, and without the traces, for those hold the arguments.
+
+### A front on another domain
+
+A page of `https://shop.example` cannot read the answers of `https://api.example`, until the application says that it may:
+
+```php
+new App(new WebModule(), new CorsModule(['X-Organization-Id']), ...);
+```
+
+```
+CORS_ORIGINS="https://shop.example, https://admin.shop.example"
+```
+
+- **Where the front is** is decided by who deploys the application, and not by its code: give the module always, and leave `CORS_ORIGINS` out where the front is on the same domain. Then no other site is allowed.
+- **The origins** are whole and exact: a scheme, a domain and a port that is not the usual one. A wrong one stops the application, instead of closing it to the front silently.
+- **The headers** `Content-Type`, `Authorization` and `Sync-Protocol` may be sent already; name those of your own.
+- **Cookies** come from the named sites when the front asks with `credentials: 'include'`. The cookie of [sessions](https://github.com/EugeneErg/sessions) is `SameSite=Lax`, so it comes from `shop.example` to `api.shop.example`, and not to another site: use a token there.
+- **`CORS_ORIGINS="*"`** opens a public API to every site, without cookies.
+
+It is a rule for browsers only and protects nothing from the others.
 
 ### What else may be bound
 
