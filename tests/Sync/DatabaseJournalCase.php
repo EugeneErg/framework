@@ -10,7 +10,7 @@ use EugeneErg\Framework\Sync\DatabaseJournal;
 use EugeneErg\Framework\Sync\DatabaseWork;
 use EugeneErg\Preparer\Exception\QueryException;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Sync\Commands\CommandId;
 use EugeneErg\Sync\Commands\Entry;
 use EugeneErg\Sync\Commands\TempId;
@@ -200,7 +200,7 @@ abstract class DatabaseJournalCase extends TestCase
     protected function written(): array
     {
         $lines = $this->database->lines;
-        $rows = $this->database->connection->fetchAll((new SelectQuery())->from($lines)->orderBy($lines->getInteger('id'))->select(['line' => $lines->getString('line')]));
+        $rows = $this->database->connection->fetchAll((new Rows())->from($lines)->orderBy($lines->getInteger('id'))->select(['line' => $lines->getString('line')]));
 
         return array_values(array_filter(array_column($rows, 'line'), is_string(...)));
     }

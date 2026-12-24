@@ -15,7 +15,7 @@ use EugeneErg\Auths\ValueObjects\UserId;
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Query\UpdateQuery;
 use Override;
 
@@ -27,7 +27,7 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
     public function add(Challenge $challenge, int $limit, DateTimeImmutable $since): bool
     {
         $challenges = $this->tables->challenges;
-        $count = (new SelectQuery())
+        $count = (new Rows())
             ->from($challenges)
             ->where($challenges->type->equals($challenge->type->value)->and(
                 $challenges->address->equals($challenge->address->value),
@@ -85,7 +85,7 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
     private function find(ChallengeId $id): ?Challenge
     {
         $challenges = $this->tables->challenges;
-        $values = $this->connection->fetchOne((new SelectQuery())
+        $values = $this->connection->fetchOne((new Rows())
             ->from($challenges)
             ->where($challenges->id->equals($id->value))
             ->select($challenges->all()));

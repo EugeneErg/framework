@@ -14,7 +14,7 @@ use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use Override;
 
 final readonly class DatabaseAuthorizations implements AuthorizationRepositoryInterface
@@ -41,7 +41,7 @@ final readonly class DatabaseAuthorizations implements AuthorizationRepositoryIn
     {
         $authorizations = $this->tables->authorizations;
         $isAsked = $authorizations->state_hash->equals($stateHash)->and($authorizations->getDateTime('expires_at')->greater($now));
-        $values = $this->connection->fetchOne((new SelectQuery())->from($authorizations)->where($isAsked)->select($authorizations->all()));
+        $values = $this->connection->fetchOne((new Rows())->from($authorizations)->where($isAsked)->select($authorizations->all()));
 
         // it never changes, so what is read is what is removed; of many only one removes it
         if ($values === null || $this->connection->execute((new DeleteQuery($authorizations))->where($isAsked)) !== 1) {

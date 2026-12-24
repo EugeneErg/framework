@@ -14,7 +14,7 @@ use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Type\BooleanType;
 use Override;
 
@@ -26,7 +26,7 @@ final readonly class DatabaseIdentities implements IdentityRepositoryInterface
     public function findOwner(ProviderType $type, ChannelAddress $address): ?UserId
     {
         $identities = $this->tables->identities;
-        $row = $this->connection->fetchOne((new SelectQuery())
+        $row = $this->connection->fetchOne((new Rows())
             ->from($identities)
             ->where($this->is($type, $address))
             ->select(['user_id' => $identities->user_id]));
@@ -38,7 +38,7 @@ final readonly class DatabaseIdentities implements IdentityRepositoryInterface
     public function findByUser(UserId $userId): array
     {
         $identities = $this->tables->identities;
-        $rows = $this->connection->fetchAll((new SelectQuery())
+        $rows = $this->connection->fetchAll((new Rows())
             ->from($identities)
             ->where($identities->user_id->equals($userId->value))
             ->orderBy($identities->created_at)

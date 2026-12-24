@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Tests\Sync;
 
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Sync\Attributes\Command;
 use EugeneErg\Sync\Attributes\Lookup;
@@ -25,7 +25,7 @@ final readonly class Counters
     public function counters(array $ids): array
     {
         $counters = $this->database->counters;
-        $rows = $this->database->connection->fetchAll((new SelectQuery())
+        $rows = $this->database->connection->fetchAll((new Rows())
             ->from($counters)
             ->where($counters->getInteger('id')->in(...$ids))
             ->select(['id' => $counters->getInteger('id'), 'revision' => $counters->getInteger('revision'), 'title' => $counters->getString('title')]));
