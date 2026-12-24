@@ -26,12 +26,12 @@ final readonly class Cors implements MiddlewareInterface
 {
     private const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-    private CorsMiddleware $middleware;
+    private ?CorsMiddleware $middleware;
 
     /** @param list<string> $headers a page may send */
     public function __construct(ResponseFactoryInterface $responses, CorsSettings $settings, array $headers)
     {
-        $this->middleware = new CorsMiddleware(
+        $this->middleware = $settings->list === [] ? null : new CorsMiddleware(
             $responses,
             new OriginNegotiator($settings->isForAll()
                 ? [new AllowOriginRegex('')]
@@ -45,6 +45,10 @@ final readonly class Cors implements MiddlewareInterface
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        if ($this->middleware === null) { // the front is on the same domain
+            return $handler->handle($request);
+        }
+
         // an OPTIONS that asks for no permission is a request like any other
         $answer = $request->getMethod() === 'OPTIONS' && !$request->hasHeader('Access-Control-Request-Method')
             ? $handler->handle($request)

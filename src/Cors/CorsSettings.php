@@ -7,20 +7,20 @@ namespace EugeneErg\Framework\Cors;
 use EugeneErg\Assert\Attributes as A;
 use InvalidArgumentException;
 
-/** Whose pages may ask the application. */
+/** Whose pages may ask the application, besides those of its own domain. */
 final readonly class CorsSettings
 {
     /** @var list<string> */
     public array $list;
 
     /**
-     * @param string $origins "https://shop.example, https://admin.example", or "*" for a page of any site
+     * @param string $origins "https://shop.example, https://admin.example", "*" for a page of any site, nothing for nobody
      *
      * @throws InvalidArgumentException
      */
-    public function __construct(#[A\From('CORS_ORIGINS')] public string $origins)
+    public function __construct(#[A\From('CORS_ORIGINS')] public string $origins = '')
     {
-        $this->list = array_map(trim(...), explode(',', $origins));
+        $this->list = trim($origins) === '' ? [] : array_map(trim(...), explode(',', $origins));
 
         foreach ($this->isForAll() ? [] : $this->list as $origin) {
             if (preg_match('~^https?://([a-z0-9.-]+|\[[0-9a-f:.]+])(:\d+)?$~', $origin) !== 1) {

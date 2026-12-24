@@ -9,7 +9,7 @@ use EugeneErg\Framework\Module;
 use Override;
 use Psr\Http\Message\ResponseFactoryInterface;
 
-/** For a front on another domain: a browser lets its pages ask the application. Without this module it does not. */
+/** For a front on another domain: a browser lets its pages ask the application. Where the front is, the environment tells. */
 final readonly class CorsModule implements Module
 {
     /** What JSON, a token and sync need. */

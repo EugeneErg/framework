@@ -109,6 +109,27 @@ final class CorsTest extends TestCase
         self::assertSame(['Access-Control-Allow-Origin' => ['https://any.example'], 'Access-Control-Allow-Credentials' => ['false']], self::permissions($answer));
     }
 
+    /** @param array<string, string> $environment */
+    #[DataProvider('provideWithoutOriginsNobodyIsAllowedCases')]
+    public function testWithoutOriginsNobodyIsAllowed(array $environment): void
+    {
+        $entry = (new App(new WebModule(), new CorsModule(), self::site()))->http(new Environment($environment));
+        $answer = $entry->handle(new ServerRequest('GET', '/here', ['Origin' => self::SHOP]));
+
+        self::assertSame([200, [], ['Accept']], [$answer->getStatusCode(), self::permissions($answer), $answer->getHeader('Vary')]);
+        self::assertSame(404, $entry->handle(new ServerRequest('OPTIONS', '/nothing', ['Origin' => self::SHOP, 'Access-Control-Request-Method' => 'GET']))->getStatusCode());
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function provideWithoutOriginsNobodyIsAllowedCases(): iterable
+    {
+        yield 'not said' => [[]];
+
+        yield 'left empty' => [['CORS_ORIGINS' => '']];
+
+        yield 'only spaces' => [['CORS_ORIGINS' => ' ']];
+    }
+
     public function testWithoutTheModuleNothingIsAllowed(): void
     {
         $answer = (new App(new WebModule(), self::site()))->http(new Environment([]))->handle(new ServerRequest('GET', '/here', ['Origin' => self::SHOP]));
@@ -135,8 +156,6 @@ final class CorsTest extends TestCase
 
         yield 'upper case' => ['https://Shop.example', 'https://Shop.example'];
 
-        yield 'nothing' => ['', ''];
-
         yield 'a comma too many' => ['https://shop.example,', ''];
 
         yield 'all and one more' => ['https://shop.example, *', '*'];
@@ -155,7 +174,7 @@ final class CorsTest extends TestCase
         $app = new App(new WebModule(), new CorsModule(), self::site());
 
         self::assertSame([], array_map($text, $app->check()->problems));
-        self::assertStringContainsString('CORS_ORIGINS must exist', implode("\n", array_map($text, $app->check(new Environment([]))->problems)));
+        self::assertSame([], $app->check(new Environment([]))->problems);
         self::assertStringContainsString('ResponseFactoryInterface', implode("\n", array_map($text, (new App(new CorsModule()))->check()->problems)), 'nobody makes the answers');
 
         $this->expectException(WrongApplication::class);

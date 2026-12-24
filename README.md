@@ -200,12 +200,13 @@ new App(new WebModule(), new CorsModule(['X-Organization-Id']), ...);
 CORS_ORIGINS="https://shop.example, https://admin.shop.example"
 ```
 
+- **Where the front is** is decided by who deploys the application, and not by its code: give the module always, and leave `CORS_ORIGINS` out where the front is on the same domain. Then no other site is allowed.
 - **The origins** are whole and exact: a scheme, a domain and a port that is not the usual one. A wrong one stops the application, instead of closing it to the front silently.
 - **The headers** `Content-Type`, `Authorization` and `Sync-Protocol` may be sent already; name those of your own.
 - **Cookies** come from the named sites when the front asks with `credentials: 'include'`. The cookie of [sessions](https://github.com/EugeneErg/sessions) is `SameSite=Lax`, so it comes from `shop.example` to `api.shop.example`, and not to another site: use a token there.
 - **`CORS_ORIGINS="*"`** opens a public API to every site, without cookies.
 
-It is a rule for browsers only and protects nothing from the others. A front on the same domain needs no such module.
+It is a rule for browsers only and protects nothing from the others.
 
 ### What else may be bound
 
