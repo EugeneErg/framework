@@ -15,7 +15,7 @@ use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Preparer\Type\BooleanType;
 use Override;
@@ -76,7 +76,7 @@ final readonly class DatabaseInboundRequests implements InboundRequestRepository
     private function find(BooleanType $isAsked, DateTimeImmutable $now): ?InboundRequest
     {
         $requests = $this->tables->requests;
-        $values = $this->connection->fetchOne((new SelectQuery())
+        $values = $this->connection->fetchOne((new Rows())
             ->from($requests)
             ->where($isAsked->and($requests->getDateTime('expires_at')->greater($now)))
             ->select($requests->all()));

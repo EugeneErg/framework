@@ -8,7 +8,7 @@ use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Sync\Contracts\Marks;
 use EugeneErg\Sync\Reading\Choices;
 use EugeneErg\Sync\Reading\Fingerprint;
@@ -27,7 +27,7 @@ final readonly class DatabaseMarks implements Marks
     public function find(string $mark): ?Fingerprint
     {
         $marks = $this->tables->marks;
-        $values = $this->connection->fetchOne((new SelectQuery())
+        $values = $this->connection->fetchOne((new Rows())
             ->from($marks)
             ->where($marks->mark->equals($mark)->and($marks->getDateTime('expires_at')->greater($this->clock->now())))
             ->select(['scope' => $marks->scope, 'root' => $marks->root, 'tail' => $marks->tail, 'records' => $marks->records]));

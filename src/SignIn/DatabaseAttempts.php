@@ -9,7 +9,7 @@ use EugeneErg\Auths\Password\AttemptRepositoryInterface;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use Override;
 
 final readonly class DatabaseAttempts implements AttemptRepositoryInterface
@@ -20,7 +20,7 @@ final readonly class DatabaseAttempts implements AttemptRepositoryInterface
     public function add(string $key, int $limit, DateTimeImmutable $since, DateTimeImmutable $now): bool
     {
         $attempts = $this->tables->attempts;
-        $count = (new SelectQuery())
+        $count = (new Rows())
             ->from($attempts)
             ->where($attempts->login_hash->equals($key)->and($attempts->getDateTime('created_at')->greater($since)))
         ;

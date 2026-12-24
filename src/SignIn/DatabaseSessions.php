@@ -9,7 +9,7 @@ use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Preparer\Type\BooleanType;
 use EugeneErg\Sessions\Session;
@@ -81,7 +81,7 @@ final readonly class DatabaseSessions implements SessionRepository
     /** @return list<Session> */
     private function all(BooleanType $which): array
     {
-        $rows = $this->connection->fetchAll((new SelectQuery())->from($this->table->sessions)->where($which)->select($this->table->sessions->all()));
+        $rows = $this->connection->fetchAll((new Rows())->from($this->table->sessions)->where($which)->select($this->table->sessions->all()));
 
         return array_map(static function (array $values): Session {
             $row = new Row($values);

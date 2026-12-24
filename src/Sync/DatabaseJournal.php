@@ -9,7 +9,7 @@ use DateTimeImmutable;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Query\DeleteQuery;
 use EugeneErg\Preparer\Query\InsertQuery;
-use EugeneErg\Preparer\Query\SelectQuery;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Preparer\Source\Table;
 use EugeneErg\Preparer\Type\BooleanType;
@@ -59,7 +59,7 @@ final readonly class DatabaseJournal implements Journal
     public function find(CommandId $id): ?Entry
     {
         $commands = $this->tables->commands;
-        $row = $this->connection->fetchOne((new SelectQuery())
+        $row = $this->connection->fetchOne((new Rows())
             ->from($commands)
             ->where(self::is($commands, $id))
             ->select(['hash' => $commands->hash, 'content' => $commands->content]));
@@ -72,7 +72,7 @@ final readonly class DatabaseJournal implements Journal
     {
         $commands = $this->tables->commands;
         $asked = $commands->seq->greater($since);
-        $rows = $this->connection->fetchAll((new SelectQuery())
+        $rows = $this->connection->fetchAll((new Rows())
             ->from($commands)
             ->where($commands->account->equals($account)->and($commands->client->equals($client)))
             ->where($waiting === [] ? $asked : $asked->or($commands->seq->in(...$waiting)))
@@ -93,7 +93,7 @@ final readonly class DatabaseJournal implements Journal
     public function tempId(string $account, string $client, string $tempId): ?TempId
     {
         $ids = $this->tables->ids;
-        $values = $this->connection->fetchOne((new SelectQuery())
+        $values = $this->connection->fetchOne((new Rows())
             ->from($ids)
             ->where($ids->account->equals($account)->and($ids->client->equals($client), $ids->temp_id->equals($tempId)))
             ->select(['type' => $ids->type, 'real_id' => $ids->real_id]));
