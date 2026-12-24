@@ -242,7 +242,7 @@ It is a rule for browsers only and protects nothing from the others.
 
 `Accounts` tells sync who asks: a class of yours, when there is no `SignInModule`. Where sync keeps its journal and marks, `SyncModule` tells.
 
-`Hydrator`, `SignalSender` and `Limits` may be bound too. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
+`Hydrator`, `SignalSender` and `Limits` may be bound too. Without a `Hydrator` the arguments are checked by their types only; for the rules of Assert bind the one of [assert-sync](https://github.com/EugeneErg/assert-sync): `$module->bind(Hydrator::class, AssertHydrator::class)`. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
 
 One process may answer many requests: who asks is never kept in a service, it comes with the request.
 

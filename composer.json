@@ -22,7 +22,7 @@
         "eugene-erg/migrations": "^0.2",
         "eugene-erg/router": "^0.3",
         "eugene-erg/sessions": "^0.2",
-        "eugene-erg/sync": "^0.2",
+        "eugene-erg/sync": "^0.3",
         "eugene-erg/sync-schema": "^0.1",
         "eugeneerg/preparer": "^0.118",
         "eugeneerg/preparer-pdo": "^0.1.10",
