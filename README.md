@@ -277,7 +277,7 @@ The services are made when a command needs them. The list, the help and `check` 
 - **It writes nothing that breaks a front** made by the file as it was, and tells what does: a field that is gone, a stricter argument. On purpose, say `--accept`.
 - **For CI, `sync:schema --check`**: it writes nothing, and its exit code is `1` when the file is behind the code. It needs neither the environment nor the database.
 - **The words for people** are the first paragraphs of your comments: over a class, a property, a method, or beside the name in `@param`.
-- **The types of TypeScript** are made from this file by [the client](https://github.com/EugeneErg/sync-js#types): `npx sync-types sync.schema.json src/server.ts`. A front that uses what is gone does not compile.
+- **The types of TypeScript** are made from this file by [the client](https://github.com/EugeneErg/sync-js#types): `npx @eugene-erg/sync sync.schema.json src/server.ts`. A front that uses what is gone does not compile.
 - **The rules of the arguments** come from the `Describer` that is bound, or from the `Hydrator`, if it is one. With neither of them bound these are the types of PHP.
 - **`--days`** is the same as for `sync:forget`, when it is not 30.
 
