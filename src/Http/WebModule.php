@@ -11,7 +11,7 @@ use Override;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 
-/** What a site needs for its requests and answers: the messages of PSR-7. */
+/** What a site needs for its requests and answers: the messages of PSR-7 and the format of the errors. */
 final readonly class WebModule implements Module
 {
     #[Override]
@@ -19,6 +19,7 @@ final readonly class WebModule implements Module
     {
         $module->offer(ResponseFactoryInterface::class, Psr17Factory::class);
         $module->offer(StreamFactoryInterface::class, Psr17Factory::class);
-        $module->share(ResponseFactoryInterface::class, StreamFactoryInterface::class, Requests::class);
+        $module->offer(ProblemWriter::class, StandardProblems::class);
+        $module->share(ResponseFactoryInterface::class, StreamFactoryInterface::class, ProblemWriter::class, Requests::class);
     }
 }
