@@ -59,7 +59,7 @@ final class SchemaTest extends TestCase
         self::assertSame(['add', 'rename'], array_keys($document->commands));
         self::assertSame([200, 100, 30], [$document->limits->page, $document->limits->commands, $document->limits->retentionDays]);
         self::assertEquals(JsonSchema::of(['type' => 'object', 'properties' => [
-            'id' => ['type' => 'string'], 'title' => ['type' => 'string'], 'slowly' => ['type' => 'integer', 'description' => 'SLOWLY'],
+            'id' => ['type' => 'string'], 'title' => ['type' => 'string'], 'slowly' => ['type' => 'integer', 'description' => 'milliseconds to think in the middle of the work'],
         ], 'required' => ['id', 'title'], 'additionalProperties' => false]), ($document->commands['add'] ?? null)?->arguments->schema);
 
         self::assertSame([0, ["{$this->file} is as the code is."], []], $this->schema($this->app(), $this->file));
