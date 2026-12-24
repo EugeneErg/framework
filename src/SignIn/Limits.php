@@ -31,6 +31,7 @@ final readonly class Limits
         $this->demandNoTransaction();
 
         return $this->connection->transaction(function () use ($name, $now, $count, $limit, $new): bool {
+            // @infection-ignore-all AtOnceCase sees it, but in processes of its own, where there is no mutant
             // the others wait at this row until the end of the transaction; READ COMMITTED sees then what the last one has added
             $this->connection->execute((new InsertQuery($this->tables->limits))
                 ->set(['name' => hash('sha256', $name), 'used_at' => $now])

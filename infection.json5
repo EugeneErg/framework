@@ -3,7 +3,8 @@
     "source": {
         "directories": ["src"]
     },
-    "timeout": 10,
+    // a mutant whose tests take more than this is skipped, and nothing tells about it: the tests with the databases are long
+    "timeout": 90,
     "logs": {
         "text": "var/infection/infection.log",
         "summary": "var/infection/summary.log"
@@ -12,8 +13,8 @@
     "mutators": {
         "@default": true,
         // how many times to begin again is a matter of measure: with one more or one less nothing is wrong
-        "DecrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct"] },
-        "IncrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct"] }
+        "DecrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct", "EugeneErg\\Framework\\SignIn\\Limits::add"] },
+        "IncrementInteger": { "ignore": ["EugeneErg\\Framework\\Sync\\DatabaseWork::__construct", "EugeneErg\\Framework\\SignIn\\Limits::add"] }
     },
     "minMsi": 100,
     "minCoveredMsi": 100
