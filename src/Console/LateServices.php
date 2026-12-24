@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework\Console;
 
+use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\App;
 use EugeneErg\Framework\Modules\ModuleMap;
@@ -31,6 +32,8 @@ final readonly class LateServices implements ContainerInterface
             MigrationStatus::class => new MigrationStatus($this->migrator()),
             AssumeMigrations::class => new AssumeMigrations($this->migrator()),
             SettleMigration::class => new SettleMigration($this->migrator()),
+            // made without the environment, for CI has none
+            WriteSchema::class => new WriteSchema(new Container($this->map->given), $this->map->syncs),
             default => $this->app->start($this->environment)->get($id),
         };
     }

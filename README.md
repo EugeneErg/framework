@@ -268,6 +268,16 @@ The services are made when a command needs them. The list, the help and `check` 
 | `migrate:status` | tells which are done |
 | `migrate:assume <names>...` | writes down as done what the database has already |
 | `migrate:settle <name> --done` | tells about a step that was interrupted; `--done=false` to do it again |
+| `sync:schema` | writes `sync.schema.json`, see below |
+
+### The schema for the front
+
+`sync:schema` writes [what the server has](https://eugeneerg.github.io/docs/standards/sync/schema): its types, reads and commands with their arguments. Keep the file in the repository beside the code.
+
+- **It writes nothing that breaks a front** made by the file as it was, and tells what does: a field that is gone, a stricter argument. On purpose, say `--accept`.
+- **For CI, `sync:schema --check`**: it writes nothing, and its exit code is `1` when the file is behind the code. It needs neither the environment nor the database.
+- **The rules of the arguments** come from the `Describer` that is bound, or from the `Hydrator`, if it is one. With neither of them bound these are the types of PHP.
+- **`--days`** is the same as for `sync:forget`, when it is not 30.
 
 ## Migrations
 
