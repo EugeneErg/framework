@@ -10,6 +10,9 @@ use EugeneErg\Sessions\SessionCookie;
 use EugeneErg\Sessions\SessionRepository;
 use EugeneErg\Framework\SignIn\DatabaseSessions;
 use EugeneErg\Framework\SignIn\SignedIn;
+use EugeneErg\Framework\SignIn\SignedInByCookie;
+use EugeneErg\Framework\Tests\Shop\Market\RoomRoutes;
+use EugeneErg\Sessions\TokenSource;
 use EugeneErg\Framework\Tests\Shop\Catalog\CatalogModule;
 use EugeneErg\Framework\Tests\Shop\Catalog\Names;
 use EugeneErg\Framework\Tests\Shop\Catalog\NamesInDatabase;
@@ -170,17 +173,41 @@ final class ReadyModulesTest extends TestCase
         self::told($app, $environment, 'migrate');
         $entry = $app->http($environment);
 
-        self::assertSame(401, $entry->handle(new ServerRequest('GET', '/door'))->getStatusCode());
-        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, []));
+        $token = (string) $entry->handle(new ServerRequest('POST', '/door'))->getBody();
+        $bearer = ['Authorization' => "Bearer {$token}"];
+        $cookies = ['__Host-session' => $token];
 
-        preg_match('/^__Host-session=(\w+);/', $entry->handle(new ServerRequest('POST', '/door'))->getHeaderLine('Set-Cookie'), $found);
-        $cookies = ['__Host-session' => $found[1] ?? ''];
-        self::assertSame(200, $entry->handle((new ServerRequest('GET', '/door'))->withCookieParams($cookies))->getStatusCode());
-        self::assertStringContainsString('"owner":"anna"', self::whoAsks($entry, $cookies));
+        // each address looks for the token in one place, and there is no other way in
+        self::assertSame([200, 'anna'], self::enter($entry, '/room', $bearer));
+        self::assertSame(401, self::enter($entry, '/room', cookies: $cookies)[0]);
+        self::assertSame([200, 'anna'], self::enter($entry, '/page', cookies: $cookies));
+        self::assertSame(401, self::enter($entry, '/page', $bearer)[0]);
+        self::assertStringContainsString('"owner":"anna"', self::whoAsks($entry, $bearer));
+        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, cookies: $cookies));
 
         $entry->handle(new ServerRequest('DELETE', '/door'));
-        self::assertSame(401, $entry->handle((new ServerRequest('GET', '/door'))->withCookieParams($cookies))->getStatusCode());
-        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, $cookies));
+        self::assertSame(401, self::enter($entry, '/room', $bearer)[0]);
+        self::assertSame(401, self::enter($entry, '/page', cookies: $cookies)[0]);
+        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, $bearer));
+    }
+
+    public function testSyncMayBeAskedByACookie(): void
+    {
+        $database = new SyncDatabase(Driver::PostgreSql);
+        $database->clear();
+        $environment = self::environment(Driver::PostgreSql);
+        $app = self::doors(static function (Definition $module): void {
+            $module->bind(TokenSource::class, SessionCookie::class);
+            $module->share(TokenSource::class);
+        });
+        self::assertSame([], $app->check($environment)->problems);
+        self::told($app, $environment, 'migrate');
+        $entry = $app->http($environment);
+        $token = (string) $entry->handle(new ServerRequest('POST', '/door'))->getBody();
+
+        self::assertStringContainsString('"owner":"anna"', self::whoAsks($entry, cookies: ['__Host-session' => $token]));
+        self::assertStringContainsString('"owner":"guest"', self::whoAsks($entry, ['Authorization' => "Bearer {$token}"]));
+        self::assertSame([200, 'anna'], self::enter($entry, '/room', ['Authorization' => "Bearer {$token}"]), 'a route tells it by its access');
     }
 
     public function testAnApplicationMayTellByItselfWhoAsksAndHowLongASessionIs(): void
@@ -308,19 +335,36 @@ final class ReadyModulesTest extends TestCase
             new MarketModule(static function (Definition $module): void {
                 $module->uses(SignInModule::class, CatalogModule::class);
                 $module->sync(Shelf::class);
-                $module->route('GET', '/door', Door::class, SignedIn::class);
+                $module->routes(SignedIn::class, new RoomRoutes('/room'));
+                $module->routes(SignedInByCookie::class, new RoomRoutes('/page'));
                 $module->route('POST', '/door', Door::class, new ForEveryone());
                 $module->route('DELETE', '/door', Door::class, new ForEveryone());
             }),
         );
     }
 
-    /** @param array<string, string> $cookies */
-    private static function whoAsks(RequestHandlerInterface $entry, array $cookies): string
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, string> $cookies
+     */
+    private static function whoAsks(RequestHandlerInterface $entry, array $headers = [], array $cookies = []): string
     {
-        $request = new ServerRequest('POST', '/sync/read', ['Sync-Protocol' => '1'], '{"reads":{"all":{"name":"offers","select":{"owner":true}}}}');
+        $request = new ServerRequest('POST', '/sync/read', ['Sync-Protocol' => '1', ...$headers], '{"reads":{"all":{"name":"offers","select":{"owner":true}}}}');
 
         return (string) $entry->handle($request->withCookieParams($cookies))->getBody();
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, string> $cookies
+     *
+     * @return array{int, string}
+     */
+    private static function enter(RequestHandlerInterface $entry, string $path, array $headers = [], array $cookies = []): array
+    {
+        $answer = $entry->handle((new ServerRequest('GET', $path, $headers))->withCookieParams($cookies));
+
+        return [$answer->getStatusCode(), (string) $answer->getBody()];
     }
 
     private static function app(): App

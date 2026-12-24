@@ -5,20 +5,23 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\SignIn;
 
 use EugeneErg\Router\Access;
+use EugeneErg\Router\Caller;
 use EugeneErg\Router\Decision;
-use EugeneErg\Sessions\SessionCookie;
+use EugeneErg\Sessions\BearerToken;
 use EugeneErg\Sessions\Sessions;
 use Override;
 use Psr\Http\Message\ServerRequestInterface;
 
-/** An address for those who have signed in, whoever they are. */
+/** For those who have signed in, whoever they are: "Authorization: Bearer ...". The handler gets their Session by {@see Caller::of()}. */
 final readonly class SignedIn implements Access
 {
-    public function __construct(private Sessions $sessions, private SessionCookie $cookie) {}
+    public function __construct(private Sessions $sessions, private BearerToken $token) {}
 
     #[Override]
-    public function decide(ServerRequestInterface $request): Decision
+    public function decide(ServerRequestInterface $request): Caller|Decision
     {
-        return $this->sessions->find($this->cookie->read($request)) === null ? Decision::Unauthenticated : Decision::Allowed;
+        $session = $this->sessions->find($this->token->read($request));
+
+        return $session === null ? Decision::Unauthenticated : new Caller($session);
     }
 }

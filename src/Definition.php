@@ -6,6 +6,7 @@ namespace EugeneErg\Framework;
 
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
+use EugeneErg\Router\RouteGroup;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
@@ -16,6 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *     $module->bind(CategoryRepository::class, CategoriesInDatabase::class);
  *     $module->share(CategoryNames::class);
  *     $module->sync(Categories::class);
+ *     $module->routes(SignedIn::class, new UserRoutes());
  *     $module->route('GET', '/health', Health::class, new ForEveryone());
  */
 interface Definition
@@ -58,6 +60,13 @@ interface Definition
      * @param Access|class-string<Access>           $access  who may open it; new ForEveryone() says aloud that all may
      */
     public function route(string $method, string $path, string $handler, Access|string $access): void;
+
+    /**
+     * Addresses for the same people, in a file of their own: for guests, for users, for administrators.
+     *
+     * @param Access|class-string<Access> $access who may open them, all of them
+     */
+    public function routes(Access|string $access, RouteGroup $group): void;
 
     /** @param class-string ...$commands of the console, with #[Command] of assert-console */
     public function command(string ...$commands): void;

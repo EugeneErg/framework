@@ -77,7 +77,7 @@ A class or an interface of a library that a module shares may be taken without `
 | `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), `Requests` and the format of the errors | |
 | `Cors\CorsModule` | a front on another domain may ask the application, by [chubbyphp-cors](https://github.com/chubbyphp/chubbyphp-cors) | `CORS_ORIGINS` |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
-| `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the access `SignedIn` for a route; who asks, for sync; the command `sign-in:forget` | |
+| `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the accesses `SignedIn` and `SignedInByCookie` for routes; who asks, for sync; the command `sign-in:forget` | |
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
@@ -110,20 +110,33 @@ The route that lets in checks the code, and starts a session:
 $proof = $this->otp->verify($id, $code, new Action('sign-in'));
 $userId = $this->identities->ownerOf($proof) ?? $this->register($proof);
 
-return $this->cookie->write($response, $this->sessions->start($userId->value, 'Chrome, Berlin'));
+$started = $this->sessions->start($userId->value, 'Chrome, Berlin');
+
+return $this->json($started->token);                        // the client sends it back: "Authorization: Bearer ..."
 ```
 
 After that everybody knows who asks:
 
 ```php
 $module->uses(SignInModule::class);
-$module->route('GET', '/export', Export::class, SignedIn::class);   // 401 for a guest
+$module->routes(SignedIn::class, new UserRoutes());                 // 401 for a guest
+
+$session = Caller::of($request, Session::class);                    // in the handler: $session->owner is the user
 
 #[Read('orders', OrderView::class)]
 public function orders(Context $context): array                      // $context->account->id is the user
 ```
 
-- To tell sync more than the id, the roles for example, bind `Accounts` to a class of yours; it takes `Sessions` and `SessionCookie`.
+- **An address looks for the token in one place**, and the access says where:
+
+  | | Who sends it |
+  | --- | --- |
+  | `SignedIn` | any client, in `Authorization: Bearer …` |
+  | `SignedInByCookie` | a browser, in a cookie the scripts of a page do not see. The route that lets in writes it: `$this->cookie->write($response, $started)` |
+  | your class | another key: of a partner, of an administrator. An `Access` has one method; answer by a `Caller`, and the handler knows him |
+
+- **Sync has one entry**, so one place too: the header. For a cookie bind and share `TokenSource`: `$module->bind(TokenSource::class, SessionCookie::class)`.
+- To tell sync more than the id, the roles for example, bind `Accounts` to a class of yours; it takes `Sessions` and `TokenSource`.
 - To change how long a session is, or for a development without HTTPS, bind and share `Lifetime` or `SessionCookie`: `$module->bind(SessionCookie::class, ['name' => 'session', 'isSecure' => false])`.
 
 How a code is sent, what the pages look like and who may register is up to you. `Password` asks for a `PasswordRepositoryInterface` too: the hashes are in your table of users.
@@ -148,6 +161,23 @@ require __DIR__ . '/../vendor/autoload.php';
 **`sync()`** names the classes with the attributes of [sync](https://github.com/EugeneErg/sync). They are answered under `/sync/`, whatever module they are of.
 
 **`route()`** is for what does not go through sync: a webhook, a file, the check of health. The last argument says who may open the address and cannot be left out; `new ForEveryone()` says aloud that all may. See [router](https://github.com/EugeneErg/router).
+
+**`routes()`** takes many of them with one access. Who may open an address divides them better than anything else, so give each kind a file:
+
+```php
+$module->routes(new ForEveryone(), new GuestRoutes());
+$module->routes(SignedIn::class, new UserRoutes());
+$module->routes(AdminOnly::class, new AdminRoutes());
+
+final readonly class UserRoutes implements RouteGroup
+{
+    public function define(Group $routes): void
+    {
+        $routes->get('/export', Export::class);
+        $routes->post('/avatar', SaveAvatar::class);
+    }
+}
+```
 
 ### The input
 
@@ -203,7 +233,7 @@ CORS_ORIGINS="https://shop.example, https://admin.shop.example"
 - **Where the front is** is decided by who deploys the application, and not by its code: give the module always, and leave `CORS_ORIGINS` out where the front is on the same domain. Then no other site is allowed.
 - **The origins** are whole and exact: a scheme, a domain and a port that is not the usual one. A wrong one stops the application, instead of closing it to the front silently.
 - **The headers** `Content-Type`, `Authorization` and `Sync-Protocol` may be sent already; name those of your own.
-- **Cookies** come from the named sites when the front asks with `credentials: 'include'`. The cookie of [sessions](https://github.com/EugeneErg/sessions) is `SameSite=Lax`, so it comes from `shop.example` to `api.shop.example`, and not to another site: use a token there.
+- **Cookies** come from the named sites when the front asks with `credentials: 'include'`. The cookie of [sessions](https://github.com/EugeneErg/sessions) is `SameSite=Lax`, so it comes from `shop.example` to `api.shop.example`, and not to another site: use `SignedIn` there.
 - **`CORS_ORIGINS="*"`** opens a public API to every site, without cookies.
 
 It is a rule for browsers only and protects nothing from the others.
