@@ -27,7 +27,11 @@ final readonly class Addresses
         $routes = $problems = [];
 
         foreach ($map->modules() as $module) {
-            foreach ($module->routes() as [$method, $path, $handler, $access]) {
+            foreach ($module->wrongGroups() as $problem) {
+                $problems[] = new Problem($module->class, $problem);
+            }
+
+            foreach ($module->addresses() as [$method, $path, $handler, $access]) {
                 try {
                     $route = new Route($method, $path, $handler, $access);
                     new Routes(...$routes, ...[$route]); // two for the same requests are told here, with the module of the second

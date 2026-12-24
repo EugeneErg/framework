@@ -8,6 +8,9 @@ use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
+use EugeneErg\Router\Group;
+use EugeneErg\Router\RouteGroup;
+use InvalidArgumentException;
 use Override;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -38,6 +41,9 @@ final class DefinedModule implements Definition
 
     /** @var list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
     private array $routes = [];
+
+    /** @var list<string> */
+    private array $wrongGroups = [];
 
     /** @var array<string, class-string> */
     private array $commands = [];
@@ -107,6 +113,18 @@ final class DefinedModule implements Definition
     }
 
     #[Override]
+    public function routes(Access|string $access, RouteGroup $group): void
+    {
+        try {
+            foreach (Group::of($access, $group) as $route) {
+                $this->routes[] = [$route->method, $route->path, $route->handler, $route->access];
+            }
+        } catch (InvalidArgumentException $exception) {
+            $this->wrongGroups[] = $group::class . ': ' . $exception->getMessage();
+        }
+    }
+
+    #[Override]
     public function command(string ...$commands): void
     {
         foreach ($commands as $class) {
@@ -141,9 +159,15 @@ final class DefinedModule implements Definition
     }
 
     /** @return list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
-    public function routes(): array
+    public function addresses(): array
     {
         return $this->routes;
+    }
+
+    /** @return list<string> what is wrong with the groups that could not be made; the first mistake of each */
+    public function wrongGroups(): array
+    {
+        return $this->wrongGroups;
     }
 
     /** @return array<string, class-string<Module>> */

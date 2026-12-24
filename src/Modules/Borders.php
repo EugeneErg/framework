@@ -53,7 +53,7 @@ final readonly class Borders
                 $problems = [...$problems, ...$this->crossing($module, $class, "It gives the migrations {$class}")];
             }
 
-            foreach ($module->routes() as [$method, $path, $handler, $access]) {
+            foreach ($module->addresses() as [$method, $path, $handler, $access]) {
                 $problems = [
                     ...$problems,
                     ...$this->crossing($module, $handler, "Its {$method} {$path} is answered by {$handler}"),

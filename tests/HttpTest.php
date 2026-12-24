@@ -20,6 +20,7 @@ use EugeneErg\Framework\Tests\Shop\Market\MarketModule;
 use EugeneErg\Framework\Tests\Shop\Market\Offers;
 use EugeneErg\Framework\Tests\Shop\Market\OfferView;
 use EugeneErg\Framework\Tests\Shop\Market\OnlyAnna;
+use EugeneErg\Framework\Tests\Shop\Market\RoomRoutes;
 use EugeneErg\Framework\Tests\Shop\Market\Shelf;
 use EugeneErg\Framework\Tests\Shop\Shared\Clock;
 use EugeneErg\Framework\Tests\Shop\Shared\SharedModule;
@@ -188,6 +189,8 @@ final class HttpTest extends TestCase
         yield 'no secret' => ['SyncSettings: SYNC_SECRET must exist', self::market(), ''];
 
         yield 'short secret' => ['SyncSettings: SYNC_SECRET must be at least 16 bytes long: it hides the names of the topics.', self::market(), '0123456789abcde'];
+
+        yield 'wrong group' => ['MarketModule: RoomRoutes: GET room: a path begins with a slash.', self::market(static fn(Definition $module) => $module->routes(new ForEveryone(), new RoomRoutes('room')))];
 
         yield 'wrong route' => ['MarketModule: GET health: a path begins with a slash.', self::market(static fn(Definition $module) => $module->route('GET', 'health', Health::class, new ForEveryone()))];
     }

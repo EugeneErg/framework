@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\SignIn;
 
 use DateTimeImmutable;
+use EugeneErg\Auths\Identity\Identity;
 use EugeneErg\Auths\Identity\IdentityRepositoryInterface;
 use EugeneErg\Auths\ValueObjects\ChannelAddress;
 use EugeneErg\Auths\ValueObjects\ProviderType;
@@ -31,6 +32,25 @@ final readonly class DatabaseIdentities implements IdentityRepositoryInterface
             ->select(['user_id' => $identities->user_id]));
 
         return $row === null ? null : new UserId((new Row($row))->text('user_id'));
+    }
+
+    #[Override]
+    public function findByUser(UserId $userId): array
+    {
+        $identities = $this->tables->identities;
+        $rows = $this->connection->fetchAll((new SelectQuery())
+            ->from($identities)
+            ->where($identities->user_id->equals($userId->value))
+            ->orderBy($identities->created_at)
+            ->orderBy($identities->type)
+            ->orderBy($identities->address)
+            ->select(['type' => $identities->type, 'address' => $identities->address, 'created_at' => $identities->created_at]));
+
+        return array_map(static function (array $values): Identity {
+            $row = new Row($values);
+
+            return new Identity(new ProviderType($row->text('type')), new ChannelAddress($row->text('address')), $row->moment('created_at'));
+        }, $rows);
     }
 
     #[Override]
