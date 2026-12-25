@@ -19,7 +19,7 @@
         "eugene-erg/assert-env": "^0.1",
         "eugene-erg/assert-http": "^0.9.2",
         "eugene-erg/auths": "^0.3",
-        "eugene-erg/jobs": "^0.1",
+        "eugene-erg/jobs": "^0.1 || ^0.2",
         "eugene-erg/migrations": "^0.2",
         "eugene-erg/router": "^0.3",
         "eugene-erg/sessions": "^0.2",
