@@ -6,13 +6,16 @@ namespace EugeneErg\Framework\Database;
 
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
+use EugeneErg\PreparerAssert\AssertRowMapper;
 use EugeneErg\PreparerPdo\Connection;
+use EugeneErg\PreparerPdo\RowMapper;
 use Override;
 use PDO;
 
 /**
  * One connection to PostgreSQL or MySQL, for all who use this module: what they do in a transaction is done together.
- * It is opened when somebody asks for it first.
+ * It is opened when somebody asks for it first. Rows become objects by the rules of Assert, until a module binds and
+ * shares another RowMapper.
  */
 final readonly class DatabaseModule implements Module
 {
@@ -20,7 +23,11 @@ final readonly class DatabaseModule implements Module
     public function define(Definition $module): void
     {
         $module->settings(DatabaseSettings::class);
-        $module->bind(Connection::class, static fn(DatabaseSettings $settings): Connection => new Connection(new PDO($settings->dsn, $settings->user, $settings->password?->reveal())));
+        $module->offer(RowMapper::class, AssertRowMapper::class);
+        $module->bind(Connection::class, static fn(DatabaseSettings $settings, RowMapper $rows): Connection => new Connection(
+            new PDO($settings->dsn, $settings->user, $settings->password?->reveal()),
+            mapper: $rows,
+        ));
         $module->share(Connection::class);
     }
 }
