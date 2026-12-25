@@ -19,6 +19,7 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo), [preparer-assert](https://github.com/EugeneErg/preparer-assert) |
 | Changes of the database | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
 | Work of the background | [eugene-erg/jobs](https://github.com/EugeneErg/jobs) |
+| Files of the users | [eugene-erg/uploads](https://github.com/EugeneErg/uploads) |
 
 The libraries know nothing about the framework and work without it.
 
@@ -81,10 +82,11 @@ A class or an interface of a library that a module shares may be taken without `
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
 | `Jobs\JobsModule` | the [jobs](https://github.com/EugeneErg/jobs) of the background in that database, their table as a migration | |
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the accesses `SignedIn` and `SignedInByCookie` for routes; who asks, for sync; the command `sign-in:forget` | |
+| `Uploads\UploadsModule` | takes [files](#files) by pieces at `/files`; what files there are is in that database, their table as a migration; the command `uploads:forget` | `UPLOADS_FOLDER` |
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
-- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others.
+- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule`, `SignInModule` and `UploadsModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
@@ -235,7 +237,7 @@ CORS_ORIGINS="https://shop.example, https://admin.shop.example"
 
 - **Where the front is** is decided by who deploys the application, and not by its code: give the module always, and leave `CORS_ORIGINS` out where the front is on the same domain. Then no other site is allowed.
 - **The origins** are whole and exact: a scheme, a domain and a port that is not the usual one. A wrong one stops the application, instead of closing it to the front silently.
-- **The headers** `Content-Type`, `Authorization` and `Sync-Protocol` may be sent already; name those of your own.
+- **The headers** `Content-Type`, `Authorization`, `Sync-Protocol` and those of [files](#files) may be sent already; name those of your own.
 - **Cookies** come from the named sites when the front asks with `credentials: 'include'`. The cookie of [sessions](https://github.com/EugeneErg/sessions) is `SameSite=Lax`, so it comes from `shop.example` to `api.shop.example`, and not to another site: use `SignedIn` there.
 - **`CORS_ORIGINS="*"`** opens a public API to every site, without cookies.
 
@@ -272,6 +274,7 @@ The services are made when a command needs them. The list, the help and `check` 
 | `migrate:assume <names>...` | writes down as done what the database has already |
 | `migrate:settle <name> --done` | tells about a step that was interrupted; `--done=false` to do it again |
 | `sync:schema` | writes `sync.schema.json`, see below |
+| `uploads:forget` | removes the files that nobody has kept, see [below](#files) |
 | `jobs:work [<queues>...]` | does the jobs, see [below](#jobs) |
 | `jobs:failed` | tells of the jobs that have failed and wait for you |
 | `jobs:retry <ids>...`, `jobs:forget <ids>...` | gives failed jobs their attempts again, or removes them; `--all` for all |
@@ -307,6 +310,62 @@ $module->signals(ToBrowsers::class, ToAnotherServer::class);     // classes with
 - **A channel that has failed** is told to the log, and the others go on.
 - **Say it after the transaction.** Whoever hears it reads at once, and would read what was before. Said inside of one, it goes nowhere, and the log tells of it.
 - **It is no message to a person**: it has no words, and may be lost. The clients read again by time all the same.
+
+## Files
+
+`UploadsModule` takes files by pieces, and goes on after a break, by [uploads](https://github.com/EugeneErg/uploads):
+
+```php
+new App(..., new UploadsModule(new Limits(size: 10 * 1024 * 1024)));
+```
+
+```
+UPLOADS_FOLDER="/srv/shop/files"
+```
+
+A file has come whole, and waits a week for you to keep it. A command of sync is a transaction already, so the file and the row about it are there both, or none of them:
+
+```php
+final readonly class AddPhoto
+{
+    public function __construct(#[KeyOf(AdView::class)] public int $ad, #[File] public string $photo) {}
+}
+
+#[Command('addPhoto', rejects: ['not_a_photo' => 'It is no picture.'])]
+public function add(AddPhoto $new, Context $context): void
+{
+    if (!in_array($this->uploads->type($new->photo), FileResponses::IMAGES, true)) {     // by its content, not by what is said of it
+        throw new Rejected('not_a_photo', 'It is no picture.');
+    }
+
+    $this->uploads->keep($new->photo);
+    $this->photos->add($new->ad, $new->photo);
+    $context->changed("ad:{$new->ad}");
+}
+```
+
+The front gives the command with the name it has made for the file, and here it is the id already. While the file has not come, the command waits.
+
+Without sync the file is found by its name, or by the last part of its address:
+
+```php
+$file = $this->uploads->ready($user->id, $name) ?? throw new NoSuchFile();
+
+$this->database->transaction(function () use ($file, $ad): void {
+    $this->uploads->keep($file);
+    $this->photos->add($ad, $file->id);
+});
+```
+
+`$uploads->drop($id)` is for the transaction that removes the row. To show a file, take `FileResponses` in a handler of your own, for only you know who may see it:
+
+```php
+return $this->files->give($request, $photo->file);
+```
+
+- **Who brings it** is told by the `Accounts` of sync: `SignInModule` has them, and a class of yours must be shared, `$module->share(Accounts::class)`. A guest brings nothing.
+- **`UPLOADS_FOLDER`** must not be in the folder that the web server gives out: strangers send what is inside. All the servers of the application see the same one; for another storage bind `Bytes`.
+- **`uploads:forget`** removes what nobody has kept in time, and what was dropped: run it every day.
 
 ## Jobs
 

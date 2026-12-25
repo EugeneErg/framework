@@ -12,8 +12,8 @@ use Psr\Http\Message\ResponseFactoryInterface;
 /** For a front on another domain: a browser lets its pages ask the application. Where the front is, the environment tells. */
 final readonly class CorsModule implements Module
 {
-    /** What JSON, a token and sync need. */
-    private const array HEADERS = ['Content-Type', 'Authorization', 'Sync-Protocol'];
+    /** What JSON, a token, sync and the files need. */
+    private const array HEADERS = ['Content-Type', 'Authorization', 'Sync-Protocol', 'Tus-Resumable', 'Upload-Length', 'Upload-Metadata', 'Upload-Offset', 'X-HTTP-Method-Override'];
 
     /** @param list<string> $headers of your own the front sends: ['X-Organization-Id'] */
     public function __construct(private array $headers = []) {}

@@ -19,6 +19,7 @@ use EugeneErg\Sync\Attributes\ListOf;
 use EugeneErg\Sync\Attributes\Lookup;
 use EugeneErg\Sync\Attributes\Read;
 use EugeneErg\Sync\Contracts\Accounts;
+use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Sync\Contracts\Journal;
 use EugeneErg\Sync\Contracts\SignalSender;
 use EugeneErg\Sync\Contracts\UnitOfWork;
@@ -79,8 +80,8 @@ final readonly class Asked
             $classes = [...$classes, Accounts::class, ResponseFactoryInterface::class, StreamFactoryInterface::class, ...$map->syncs];
 
             try {
-                if (Compiler::compile($map->syncs)->commands !== []) { // without them a repeated command would be done twice
-                    $classes = [...$classes, UnitOfWork::class, Journal::class];
+                foreach (Compiler::compile($map->syncs)->commands as $command) { // without them a repeated command would be done twice
+                    $classes = [...$classes, UnitOfWork::class, Journal::class, ...($command->files === [] ? [] : [Files::class])];
                 }
             } catch (InvalidSchema $exception) {
                 $problems[] = new Problem(Sync::class, $exception->getMessage());

@@ -38,8 +38,13 @@ final readonly class Row
 
     public function moment(string $column): DateTimeImmutable
     {
+        return $this->momentOrNull($column) ?? throw new LogicException("The column {$column} must hold a moment.");
+    }
+
+    public function momentOrNull(string $column): ?DateTimeImmutable
+    {
         $value = $this->values[$column] ?? null;
 
-        return $value instanceof DateTimeImmutable ? $value : throw new LogicException("The column {$column} must hold a moment.");
+        return $value === null || $value instanceof DateTimeImmutable ? $value : throw new LogicException("The column {$column} must hold a moment.");
     }
 }

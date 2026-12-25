@@ -45,6 +45,8 @@ final class RowTest extends TestCase
 
         yield ['The column text must hold an integer.', static fn(Row $row): int => $row->integer('text')];
 
+        yield ['The column nothing must hold a moment.', static fn(Row $row): DateTimeImmutable => $row->moment('nothing')];
+
         yield ['The column text must hold a moment.', static fn(Row $row): DateTimeImmutable => $row->moment('text')];
     }
 }
