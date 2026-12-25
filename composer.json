@@ -25,6 +25,7 @@
         "eugene-erg/sessions": "^0.2",
         "eugene-erg/sync": "^0.6",
         "eugene-erg/sync-schema": "^0.1",
+        "eugene-erg/uploads": "^0.2",
         "eugeneerg/preparer": "^0.144",
         "eugeneerg/preparer-assert": "^0.2",
         "eugeneerg/preparer-pdo": "^0.1.18",

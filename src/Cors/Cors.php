@@ -26,6 +26,9 @@ final readonly class Cors implements MiddlewareInterface
 {
     private const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
+    /** What a page must read to bring a file. */
+    private const array SHOWN = ['Location', 'Tus-Resumable', 'Upload-Offset', 'Upload-Length', 'Upload-Expires'];
+
     private ?CorsMiddleware $middleware;
 
     /** @param list<string> $headers a page may send */
@@ -38,6 +41,7 @@ final readonly class Cors implements MiddlewareInterface
                 : array_map(static fn(string $origin): AllowOriginExact => new AllowOriginExact($origin), $settings->list)),
             new MethodNegotiator(self::METHODS),
             new HeadersNegotiator($headers),
+            self::SHOWN,
             allowCredentials: !$settings->isForAll(), // else any site would act for those who have signed in
         );
     }

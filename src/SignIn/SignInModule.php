@@ -34,7 +34,7 @@ final readonly class SignInModule implements Module
         $module->offer(SessionRepository::class, DatabaseSessions::class);
         $module->offer(Accounts::class, SessionAccounts::class);
         $module->offer(TokenSource::class, BearerToken::class); // of sync, which has one entry; a route tells it by its access
-        $module->share(SignedIn::class, SignedInByCookie::class, SessionRepository::class, ChallengeRepositoryInterface::class, IdentityRepositoryInterface::class, AuthorizationRepositoryInterface::class, InboundRequestRepositoryInterface::class, AttemptRepositoryInterface::class);
+        $module->share(Accounts::class, SignedIn::class, SignedInByCookie::class, SessionRepository::class, ChallengeRepositoryInterface::class, IdentityRepositoryInterface::class, AuthorizationRepositoryInterface::class, InboundRequestRepositoryInterface::class, AttemptRepositoryInterface::class);
         $module->migrations(CreateSignInTables::class, CreateSessionTable::class);
         $module->command(ForgetSignIns::class);
     }

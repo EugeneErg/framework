@@ -38,7 +38,7 @@ final class CorsTest extends TestCase
         $answer = self::ask('GET', '/here', ['Origin' => self::SHOP]);
 
         self::assertSame([200, 'here'], [$answer->getStatusCode(), (string) $answer->getBody()]);
-        self::assertSame(['Access-Control-Allow-Origin' => [self::SHOP], 'Access-Control-Allow-Credentials' => ['true']], self::permissions($answer));
+        self::assertSame(['Access-Control-Allow-Origin' => [self::SHOP], 'Access-Control-Allow-Credentials' => ['true'], 'Access-Control-Expose-Headers' => ['Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires']], self::permissions($answer));
         self::assertSame(['Accept', 'Origin'], $answer->getHeader('Vary'), 'what the handler says stays');
     }
 
@@ -81,8 +81,9 @@ final class CorsTest extends TestCase
         self::assertSame([
             'Access-Control-Allow-Origin' => [self::SHOP],
             'Access-Control-Allow-Credentials' => ['true'],
+            'Access-Control-Expose-Headers' => ['Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires'],
             'Access-Control-Allow-Methods' => ['GET, HEAD, POST, PUT, PATCH, DELETE'],
-            'Access-Control-Allow-Headers' => ['Content-Type, Authorization, Sync-Protocol, X-Organization-Id'],
+            'Access-Control-Allow-Headers' => ['Content-Type, Authorization, Sync-Protocol, Tus-Resumable, Upload-Length, Upload-Metadata, Upload-Offset, X-HTTP-Method-Override, X-Organization-Id'],
             'Access-Control-Max-Age' => ['600'],
         ], self::permissions($answer));
         self::assertSame(['Origin'], $answer->getHeader('Vary'));
@@ -106,7 +107,7 @@ final class CorsTest extends TestCase
     {
         $answer = self::ask('GET', '/here', ['Origin' => 'https://any.example'], '*');
 
-        self::assertSame(['Access-Control-Allow-Origin' => ['https://any.example'], 'Access-Control-Allow-Credentials' => ['false']], self::permissions($answer));
+        self::assertSame(['Access-Control-Allow-Origin' => ['https://any.example'], 'Access-Control-Allow-Credentials' => ['false'], 'Access-Control-Expose-Headers' => ['Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires']], self::permissions($answer));
     }
 
     /** @param array<string, string> $environment */
