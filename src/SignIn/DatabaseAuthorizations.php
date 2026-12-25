@@ -12,8 +12,6 @@ use EugeneErg\Auths\ValueObjects\ProviderType;
 use EugeneErg\Auths\ValueObjects\UserId;
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
 use Override;
 
@@ -24,7 +22,7 @@ final readonly class DatabaseAuthorizations implements AuthorizationRepositoryIn
     #[Override]
     public function add(Authorization $authorization): void
     {
-        $this->connection->execute((new InsertQuery($this->tables->authorizations))->set([
+        $this->connection->execute((new Rows())->insert($this->tables->authorizations, [
             'state_hash' => $authorization->stateHash,
             'browser_token_hash' => $authorization->browserTokenHash,
             'type' => $authorization->type->value,
@@ -44,7 +42,7 @@ final readonly class DatabaseAuthorizations implements AuthorizationRepositoryIn
         $values = $this->connection->fetchOne((new Rows())->from($authorizations)->where($isAsked)->select($authorizations->all()));
 
         // it never changes, so what is read is what is removed; of many only one removes it
-        if ($values === null || $this->connection->execute((new DeleteQuery($authorizations))->where($isAsked)) !== 1) {
+        if ($values === null || $this->connection->execute((new Rows())->from($authorizations)->where($isAsked)->delete($authorizations)) !== 1) {
             return null;
         }
 

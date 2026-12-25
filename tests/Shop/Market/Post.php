@@ -7,8 +7,8 @@ namespace EugeneErg\Framework\Tests\Shop\Market;
 use EugeneErg\Jobs\Attributes\Every;
 use EugeneErg\Jobs\Attributes\Job;
 use EugeneErg\Jobs\GiveUp;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Schema\Column;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Source\Table;
 use EugeneErg\PreparerPdo\Connection;
 
@@ -41,6 +41,6 @@ final readonly class Post
 
     private function write(string $whom): void
     {
-        $this->connection->execute((new InsertQuery(self::letters()))->set(['whom' => $whom]));
+        $this->connection->execute((new Rows())->insert(self::letters(), ['whom' => $whom]));
     }
 }

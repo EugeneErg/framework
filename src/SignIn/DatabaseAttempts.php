@@ -7,8 +7,6 @@ namespace EugeneErg\Framework\SignIn;
 use DateTimeImmutable;
 use EugeneErg\Auths\Password\AttemptRepositoryInterface;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
 use Override;
 
@@ -30,13 +28,13 @@ final readonly class DatabaseAttempts implements AttemptRepositoryInterface
             $now,
             $count->select(['count' => $count->count()]),
             $limit,
-            (new InsertQuery($attempts))->set(['login_hash' => $key, 'created_at' => $now]),
+            (new Rows())->insert($attempts, ['login_hash' => $key, 'created_at' => $now]),
         );
     }
 
     #[Override]
     public function clear(string $key): void
     {
-        $this->connection->execute((new DeleteQuery($this->tables->attempts))->where($this->tables->attempts->login_hash->equals($key)));
+        $this->connection->execute((new Rows())->from($this->tables->attempts)->where($this->tables->attempts->login_hash->equals($key))->delete($this->tables->attempts));
     }
 }

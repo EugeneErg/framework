@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework\Tests\Sync;
 
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
-use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Sync\Attributes\Command;
 use EugeneErg\Sync\Attributes\Lookup;
 use EugeneErg\Sync\Commands\Context;
@@ -57,11 +55,12 @@ final readonly class Counters
     private function touch(Touch $command, Context $context): void
     {
         $counters = $this->database->counters;
-        $this->database->connection->execute((new InsertQuery($this->database->lines))->set(['line' => $command->title]));
+        $this->database->connection->execute((new Rows())->insert($this->database->lines, ['line' => $command->title]));
         usleep($command->slowly * 1000);
-        $this->database->connection->execute((new UpdateQuery($counters))
-            ->set(['revision' => $counters->getInteger('revision')->plus(1), 'title' => $command->title])
-            ->where($counters->getInteger('id')->equals($command->id)));
+        $this->database->connection->execute((new Rows())
+            ->from($counters)
+            ->where($counters->getInteger('id')->equals($command->id))
+            ->update($counters, ['revision' => $counters->getInteger('revision')->plus(1), 'title' => $command->title]));
         $context->changed("counter:{$command->id}");
     }
 }

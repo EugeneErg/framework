@@ -7,10 +7,7 @@ namespace EugeneErg\Framework\SignIn;
 use DateTimeImmutable;
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
-use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Preparer\Type\BooleanType;
 use EugeneErg\Sessions\Session;
 use EugeneErg\Sessions\SessionRepository;
@@ -23,7 +20,7 @@ final readonly class DatabaseSessions implements SessionRepository
     #[Override]
     public function add(Session $session): void
     {
-        $this->connection->execute((new InsertQuery($this->table->sessions))->set([
+        $this->connection->execute((new Rows())->insert($this->table->sessions, [
             'id' => $session->id,
             'owner' => $session->owner,
             'origin' => $session->origin,
@@ -48,9 +45,10 @@ final readonly class DatabaseSessions implements SessionRepository
     #[Override]
     public function prolong(string $id, DateTimeImmutable $seenAt, DateTimeImmutable $expiresAt): void
     {
-        $this->connection->execute((new UpdateQuery($this->table->sessions))
-            ->set(['seen_at' => $seenAt, 'expires_at' => $expiresAt])
-            ->where($this->table->sessions->id->equals($id)));
+        $this->connection->execute((new Rows())
+            ->from($this->table->sessions)
+            ->where($this->table->sessions->id->equals($id))
+            ->update($this->table->sessions, ['seen_at' => $seenAt, 'expires_at' => $expiresAt]));
     }
 
     #[Override]
@@ -75,7 +73,7 @@ final readonly class DatabaseSessions implements SessionRepository
 
     private function delete(BooleanType $which): int
     {
-        return $this->connection->execute((new DeleteQuery($this->table->sessions))->where($which));
+        return $this->connection->execute((new Rows())->from($this->table->sessions)->where($which)->delete($this->table->sessions));
     }
 
     /** @return list<Session> */

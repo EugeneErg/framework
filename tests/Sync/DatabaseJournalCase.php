@@ -9,7 +9,6 @@ use DomainException;
 use EugeneErg\Framework\Sync\DatabaseJournal;
 use EugeneErg\Framework\Sync\DatabaseWork;
 use EugeneErg\Preparer\Exception\QueryException;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Sync\Commands\CommandId;
 use EugeneErg\Sync\Commands\Entry;
@@ -54,7 +53,7 @@ abstract class DatabaseJournalCase extends TestCase
         $other = new Database($this->driver());
         $seen = $this->work()->snapshot(function () use ($other): array {
             $before = $this->written();
-            $other->connection->execute((new InsertQuery($other->lines))->set(['line' => 'two']));
+            $other->connection->execute((new Rows())->insert($other->lines, ['line' => 'two']));
 
             return [$before, $this->written()];
         });
@@ -193,7 +192,7 @@ abstract class DatabaseJournalCase extends TestCase
     #[Override]
     protected function write(string $text): void
     {
-        $this->database->connection->execute((new InsertQuery($this->database->lines))->set(['line' => $text]));
+        $this->database->connection->execute((new Rows())->insert($this->database->lines, ['line' => $text]));
     }
 
     #[Override]

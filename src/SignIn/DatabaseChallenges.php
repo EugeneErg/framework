@@ -14,9 +14,7 @@ use EugeneErg\Auths\ValueObjects\ProviderType;
 use EugeneErg\Auths\ValueObjects\UserId;
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
-use EugeneErg\Preparer\Query\UpdateQuery;
 use Override;
 
 final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
@@ -40,7 +38,7 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
             $challenge->createdAt,
             $count->select(['count' => $count->count()]),
             $limit,
-            (new InsertQuery($challenges))->set([
+            (new Rows())->insert($challenges, [
                 'id' => $challenge->id->value,
                 'type' => $challenge->type->value,
                 'address' => $challenge->address->value,
@@ -61,13 +59,14 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
         $this->limits->demandNoTransaction();
         $challenges = $this->tables->challenges;
         $attempts = $challenges->getInteger('attempts');
-        $isCounted = $this->connection->execute((new UpdateQuery($challenges))
-            ->set(['attempts' => $attempts->plus(1)])
+        $isCounted = $this->connection->execute((new Rows())
+            ->from($challenges)
             ->where($challenges->id->equals($id->value)->and(
                 $challenges->getBoolean('is_consumed')->equals(false),
                 $challenges->getDateTime('expires_at')->greater($now),
                 $attempts->less($maxAttempts),
-            ))) === 1;
+            ))
+            ->update($challenges, ['attempts' => $attempts->plus(1)])) === 1;
 
         return $isCounted ? $this->find($id) : null;
     }
@@ -77,9 +76,10 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
     {
         $challenges = $this->tables->challenges;
 
-        return $this->connection->execute((new UpdateQuery($challenges))
-            ->set(['is_consumed' => true])
-            ->where($challenges->id->equals($id->value)->and($challenges->getBoolean('is_consumed')->equals(false)))) === 1;
+        return $this->connection->execute((new Rows())
+            ->from($challenges)
+            ->where($challenges->id->equals($id->value)->and($challenges->getBoolean('is_consumed')->equals(false)))
+            ->update($challenges, ['is_consumed' => true])) === 1;
     }
 
     private function find(ChallengeId $id): ?Challenge

@@ -9,6 +9,7 @@ use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Enum\IsolationLevel;
 use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Query\Statement;
+use EugeneErg\Preparer\Source\Rows;
 use LogicException;
 
 /**
@@ -33,8 +34,7 @@ final readonly class Limits
         return $this->connection->transaction(function () use ($name, $now, $count, $limit, $new): bool {
             // @infection-ignore-all AtOnceCase sees it, but in processes of its own, where there is no mutant
             // the others wait at this row until the end of the transaction; READ COMMITTED sees then what the last one has added
-            $this->connection->execute((new InsertQuery($this->tables->limits))
-                ->set(['name' => hash('sha256', $name), 'used_at' => $now])
+            $this->connection->execute((new Rows())->insert($this->tables->limits, ['name' => hash('sha256', $name), 'used_at' => $now])
                 ->onConflictUpdate(['name'], ['used_at' => $now]));
 
             return $this->connection->fetchValue($count) < $limit && $this->connection->execute($new) === 1;

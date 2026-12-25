@@ -7,10 +7,7 @@ namespace EugeneErg\Framework\Sync;
 use EugeneErg\Framework\Database\Row;
 use DateTimeImmutable;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
-use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Preparer\Source\Table;
 use EugeneErg\Preparer\Type\BooleanType;
 use EugeneErg\Sync\Commands\CommandId;
@@ -30,14 +27,13 @@ final readonly class DatabaseJournal implements Journal
     public function begin(CommandId $id): ?Entry
     {
         // the same command from another process waits at this row until the first one ends
-        $isNew = $this->connection->execute((new InsertQuery($this->tables->commands))
-            ->set([
-                'account' => $id->account,
-                'client' => $id->client,
-                'seq' => $id->seq,
-                'created_at' => $this->clock->now(),
-            ])
-            ->onConflictDoNothing('account', 'client', 'seq')) === 1;
+        $isNew = $this->connection->execute((new Rows())->insert($this->tables->commands, [
+            'account' => $id->account,
+            'client' => $id->client,
+            'seq' => $id->seq,
+            'created_at' => $this->clock->now(),
+        ])
+            ->onConflictDoNothing(['account', 'client', 'seq'])) === 1;
 
         return $isNew ? null : $this->find($id) ?? throw new LogicException("The command {$id->seq} was begun and never finished.");
     }
@@ -46,9 +42,10 @@ final readonly class DatabaseJournal implements Journal
     public function finish(CommandId $id, Entry $entry): void
     {
         $commands = $this->tables->commands;
-        $finished = $this->connection->execute((new UpdateQuery($commands))
-            ->set(['hash' => $entry->hash, 'content' => $entry->content])
-            ->where(self::is($commands, $id)));
+        $finished = $this->connection->execute((new Rows())
+            ->from($commands)
+            ->where(self::is($commands, $id))
+            ->update($commands, ['hash' => $entry->hash, 'content' => $entry->content]));
 
         if ($finished !== 1) {
             throw new LogicException("The command {$id->seq} was finished, but never begun.");
@@ -110,7 +107,7 @@ final readonly class DatabaseJournal implements Journal
     #[Override]
     public function remember(string $account, string $client, TempId $pair): void
     {
-        $this->connection->execute((new InsertQuery($this->tables->ids))->set([
+        $this->connection->execute((new Rows())->insert($this->tables->ids, [
             'account' => $account,
             'client' => $client,
             'temp_id' => $pair->tempId,
@@ -126,7 +123,7 @@ final readonly class DatabaseJournal implements Journal
         $removed = 0;
 
         foreach ([$this->tables->commands, $this->tables->ids] as $table) {
-            $removed += $this->connection->execute((new DeleteQuery($table))->where($table->getDateTime('created_at')->less($before)));
+            $removed += $this->connection->execute((new Rows())->from($table)->where($table->getDateTime('created_at')->less($before))->delete($table));
         }
 
         return $removed;
