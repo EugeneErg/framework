@@ -140,14 +140,18 @@ final class JobsTest extends TestCase
         self::assertSame([], $database->values("SELECT id FROM jobs WHERE name = 'letter'"));
     }
 
-    public function testWithoutJobsThereAreNoCommandsOfThem(): void
+    public function testTheCommandsAreThereBeforeTheFirstJob(): void
     {
-        $output = new MemoryOutput();
-        (new App(new DatabaseModule(), new JobsModule()))->console(new Environment([]), $output)->run(['console']);
-        self::assertStringNotContainsString('jobs:', implode("\n", $output->lines()));
+        (new Database(Driver::PostgreSql))->clear();
+        $environment = self::environment(Driver::PostgreSql);
+        $app = new App(new DatabaseModule(), new JobsModule());
+        $app->console($environment, new MemoryOutput())->run(['console', 'migrate']);
 
-        self::app()->console(new Environment([]), $output)->run(['console']);
-        self::assertSame(['jobs:failed', 'jobs:forget', 'jobs:retry', 'jobs:work'], array_values(array_filter(array_map(static fn(string $line): string => explode(' ', trim($line))[0], $output->lines()), static fn(string $name): bool => str_starts_with($name, 'jobs:'))));
+        self::assertSame([], $app->check($environment)->problems);
+        self::assertSame([0, 'Jobs: 0.'], self::told($app, $environment, 'jobs:work', '--once'));
+        self::assertSame(['jobs:failed', 'jobs:forget', 'jobs:retry', 'jobs:work'], self::commands($app));
+        self::assertSame(['jobs:failed', 'jobs:forget', 'jobs:retry', 'jobs:work'], self::commands(self::app()));
+        self::assertSame([], self::commands(new App(new DatabaseModule())));
     }
 
     public function testAModuleMayWriteTheArgumentsItsOwnWay(): void
@@ -290,6 +294,16 @@ final class JobsTest extends TestCase
             'DATABASE_USER' => $driver->setting('_USER'),
             'DATABASE_PASSWORD' => $driver->setting('_PASSWORD'),
         ]);
+    }
+
+    /** @return list<string> of the jobs */
+    private static function commands(App $app): array
+    {
+        $output = new MemoryOutput();
+        $app->console(new Environment([]), $output)->run(['console']);
+        $names = array_map(static fn(string $line): string => explode(' ', trim($line))[0], $output->lines());
+
+        return array_values(array_filter($names, static fn(string $name): bool => str_starts_with($name, 'jobs:')));
     }
 
     /** @return list<int|string> the exit code and what the command has said, the errors first */

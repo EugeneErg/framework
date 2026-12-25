@@ -57,7 +57,7 @@ final readonly class Entry
      */
     public static function commands(ModuleMap $map): array
     {
-        return [Check::class, ...($map->migrations === [] ? [] : [Migrate::class, MigrationStatus::class, AssumeMigrations::class, SettleMigration::class]), ...($map->syncs === [] ? [] : [WriteSchema::class]), ...($map->jobs === [] ? [] : [Work::class, ShowFailed::class, RetryJobs::class, ForgetJobs::class]), ...$map->commands];
+        return [Check::class, ...($map->migrations === [] ? [] : [Migrate::class, MigrationStatus::class, AssumeMigrations::class, SettleMigration::class]), ...($map->hasSync ? [WriteSchema::class] : []), ...($map->hasJobs ? [Work::class, ShowFailed::class, RetryJobs::class, ForgetJobs::class] : []), ...$map->commands];
     }
 
     /** @param list<string> $errors */

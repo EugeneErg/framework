@@ -2,7 +2,7 @@
 
 A PHP framework assembled from independent libraries: explicit modules, the whole wiring checked before the first request, no facades and no global state.
 
-> **Here are the modules, the settings, the check, HTTP, the console, migrations, the storage of sync, and signing in.** Background jobs are being designed. Nothing is stable before 1.0.
+> **Here are the modules, the settings, the check, HTTP, the console, migrations, the storage of sync, the jobs of the background, and signing in.** Nothing is stable before 1.0.
 
 ## Built from
 
@@ -281,6 +281,7 @@ The services are made when a command needs them. The list, the help and `check` 
 
 - **It writes nothing that breaks a front** made by the file as it was, and tells what does: a field that is gone, a stricter argument. On purpose, say `--accept`.
 - **For CI, `sync:schema --check`**: it writes nothing, and its exit code is `1` when the file is behind the code. It needs neither the environment nor the database.
+- **With `SyncModule` it is there from the start**, when no module has anything for the front yet: the file has no types then, and CI needs no change later.
 - **The words for people** are the first paragraphs of your comments: over a class, a property, a method, or beside the name in `@param`.
 - **The types of TypeScript** are made from this file by [the client](https://github.com/EugeneErg/sync-js#types): `npx @eugene-erg/sync sync.schema.json src/server.ts`. A front that uses what is gone does not compile.
 - **The rules of the arguments** come from the `Describer` that is bound, or from the `Hydrator`, if it is one. With neither of them bound these are the types of PHP.
@@ -301,7 +302,7 @@ public function __construct(private Jobs $jobs) {}
 $this->jobs->add(new TranslateEntry($entry->id, 'en'), key: "{$entry->id}:en");
 ```
 
-`php console jobs:work` does them. Two ways to keep it going:
+`php console jobs:work` does them. It is there as soon as `JobsModule` is, before the first job. Two ways to keep it going:
 
 - **Supervisor or systemd** run it all the time, and begin it anew when it ends. As many of them as you need: they do not hinder each other. SIGTERM lets the job end first, with `ext-pcntl`. After a new version of the code is laid out, restart them.
 - **Cron** runs `php console jobs:work --once --seconds=50` every minute, where nothing may run all the time. `--once` ends when there is nothing to do.
