@@ -8,6 +8,10 @@ use EugeneErg\AssertConsole\Console;
 use EugeneErg\AssertConsole\Output;
 use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\App;
+use EugeneErg\Framework\Jobs\ForgetJobs;
+use EugeneErg\Framework\Jobs\RetryJobs;
+use EugeneErg\Framework\Jobs\ShowFailed;
+use EugeneErg\Framework\Jobs\Work;
 use EugeneErg\Framework\Modules\ModuleMap;
 use EugeneErg\Framework\WrongApplication;
 use Psr\Container\ContainerExceptionInterface;
@@ -53,7 +57,7 @@ final readonly class Entry
      */
     public static function commands(ModuleMap $map): array
     {
-        return [Check::class, ...($map->migrations === [] ? [] : [Migrate::class, MigrationStatus::class, AssumeMigrations::class, SettleMigration::class]), ...($map->syncs === [] ? [] : [WriteSchema::class]), ...$map->commands];
+        return [Check::class, ...($map->migrations === [] ? [] : [Migrate::class, MigrationStatus::class, AssumeMigrations::class, SettleMigration::class]), ...($map->syncs === [] ? [] : [WriteSchema::class]), ...($map->jobs === [] ? [] : [Work::class, ShowFailed::class, RetryJobs::class, ForgetJobs::class]), ...$map->commands];
     }
 
     /** @param list<string> $errors */

@@ -17,6 +17,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *     $module->bind(CategoryRepository::class, CategoriesInDatabase::class);
  *     $module->share(CategoryNames::class);
  *     $module->sync(Categories::class);
+ *     $module->jobs(Mail::class);
  *     $module->routes(SignedIn::class, new UserRoutes());
  *     $module->route('GET', '/health', Health::class, new ForEveryone());
  */
@@ -51,6 +52,9 @@ interface Definition
 
     /** @param class-string ...$classes whose methods give data to the front and do its commands, by the attributes of sync */
     public function sync(string ...$classes): void;
+
+    /** @param class-string ...$classes whose methods do the work of the background, with #[Job] of jobs */
+    public function jobs(string ...$classes): void;
 
     /**
      * An address of its own, for what does not go through sync: a webhook, a file, the check of health.

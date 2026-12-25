@@ -8,6 +8,9 @@ use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
 use EugeneErg\Framework\SystemClock;
+use EugeneErg\Jobs\Contracts\Serializer;
+use EugeneErg\Jobs\JobMethods;
+use EugeneErg\Jobs\SimpleSerializer;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Framework\ErrorLog;
 use Psr\Clock\ClockInterface;
@@ -36,6 +39,9 @@ final readonly class ModuleMap
     /** @var list<class-string> what is given to sync */
     public array $syncs;
 
+    /** @var list<class-string> what does the jobs */
+    public array $jobs;
+
     /** @var array<string, class-string> of the console, by the keys of the names */
     public array $commands;
 
@@ -48,7 +54,7 @@ final readonly class ModuleMap
     /** @param array<Module> $modules */
     public function __construct(array $modules)
     {
-        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $commands = [];
+        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $jobs = $commands = [];
 
         foreach ($modules as $module) {
             $definition = DefinedModule::of($module);
@@ -69,6 +75,7 @@ final readonly class ModuleMap
             $namespaces[$namespace] = $definition->class;
             $told = $definition->bindings();
             $syncs += $definition->syncs();
+            $jobs += $definition->works();
             $commands += $definition->commands();
 
             foreach ($definition->settingsClasses() as $class) {
@@ -112,6 +119,16 @@ final readonly class ModuleMap
             $given[SyncSettings::class] = [];
         }
 
+        $jobs = array_values($jobs);
+
+        if ($jobs !== []) {
+            $given[JobMethods::class] = static fn(): JobMethods => JobMethods::of($jobs);
+
+            if (!isset($makers[ClassKey::of(Serializer::class)])) {
+                $given[Serializer::class] = SimpleSerializer::class;
+            }
+        }
+
         if (!isset($makers[ClassKey::of(ClockInterface::class)])) {
             $given[ClockInterface::class] = SystemClock::class;
         }
@@ -125,6 +142,7 @@ final readonly class ModuleMap
         $this->given = $given;
         $this->settings = $settings;
         $this->syncs = array_values($syncs);
+        $this->jobs = $jobs;
         $this->commands = $commands;
         $this->migrations = $this->changes();
         $this->problems = [...$problems, ...$this->absent()];
