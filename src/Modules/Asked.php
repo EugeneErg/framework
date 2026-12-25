@@ -20,6 +20,7 @@ use EugeneErg\Sync\Attributes\Lookup;
 use EugeneErg\Sync\Attributes\Read;
 use EugeneErg\Sync\Contracts\Accounts;
 use EugeneErg\Sync\Contracts\Journal;
+use EugeneErg\Sync\Contracts\SignalSender;
 use EugeneErg\Sync\Contracts\UnitOfWork;
 use EugeneErg\Sync\Schema\Compiler;
 use EugeneErg\Sync\Schema\InvalidSchema;
@@ -101,6 +102,14 @@ final readonly class Asked
             } catch (InvalidJobs $exception) {
                 $problems[] = new Problem(Jobs::class, $exception->getMessage());
             } catch (ReflectionException) { // there is no such class: the container tells it
+            }
+        }
+
+        foreach ($map->channels as $class) {
+            $classes[] = $class;
+
+            if (class_exists($class) && !is_a($class, SignalSender::class, true)) {
+                $problems[] = new Problem($class, 'It is given to the signals, but is no ' . SignalSender::class . '.');
             }
         }
 

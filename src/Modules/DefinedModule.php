@@ -10,6 +10,7 @@ use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
 use EugeneErg\Router\Group;
 use EugeneErg\Router\RouteGroup;
+use EugeneErg\Sync\Contracts\SignalSender;
 use InvalidArgumentException;
 use Override;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -41,6 +42,9 @@ final class DefinedModule implements Definition
 
     /** @var array<string, class-string> */
     private array $jobs = [];
+
+    /** @var array<string, class-string<SignalSender>> */
+    private array $channels = [];
 
     /** @var list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
     private array $routes = [];
@@ -118,6 +122,14 @@ final class DefinedModule implements Definition
     }
 
     #[Override]
+    public function signals(string ...$channels): void
+    {
+        foreach ($channels as $class) {
+            $this->channels[ClassKey::of($class)] = $class;
+        }
+    }
+
+    #[Override]
     public function route(string $method, string $path, string $handler, Access|string $access): void
     {
         $this->routes[] = [$method, $path, $handler, $access];
@@ -173,6 +185,12 @@ final class DefinedModule implements Definition
     public function works(): array
     {
         return $this->jobs;
+    }
+
+    /** @return array<string, class-string<SignalSender>> */
+    public function channels(): array
+    {
+        return $this->channels;
     }
 
     /** @return list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */

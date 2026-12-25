@@ -58,6 +58,7 @@ final class CatalogModule implements Module
         $module->share(CategoryNames::class);                            // what others may take
         $module->sync(Categories::class);                                // data and commands for the front
         $module->route('GET', '/export/{name}', Export::class, OnlyStaff::class);
+        $module->signals(ToBrowsers::class);                             // by what the clients are told of a change
         $module->command(RebuildTree::class);                            // php console categories:rebuild
         $module->migrations(CreateCategories::class, AddDepth::class);   // changes of the database
     }
@@ -244,7 +245,7 @@ It is a rule for browsers only and protects nothing from the others.
 
 `Accounts` tells sync who asks: a class of yours, when there is no `SignInModule`. Where sync keeps its journal and marks, `SyncModule` tells.
 
-`Hydrator`, `SignalSender` and `Limits` may be bound too. Without a `Hydrator` the arguments are checked by their types only; for the rules of Assert bind the one of [assert-sync](https://github.com/EugeneErg/assert-sync): `$module->bind(Hydrator::class, AssertHydrator::class)`. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
+`Hydrator` and `Limits` may be bound too. Without a `Hydrator` the arguments are checked by their types only; for the rules of Assert bind the one of [assert-sync](https://github.com/EugeneErg/assert-sync): `$module->bind(Hydrator::class, AssertHydrator::class)`. The secret of sync comes from the variable `SYNC_SECRET`, at least 16 bytes.
 
 One process may answer many requests: who asks is never kept in a service, it comes with the request.
 
@@ -286,6 +287,26 @@ The services are made when a command needs them. The list, the help and `check` 
 - **The types of TypeScript** are made from this file by [the client](https://github.com/EugeneErg/sync-js#types): `npx @eugene-erg/sync sync.schema.json src/server.ts`. A front that uses what is gone does not compile.
 - **The rules of the arguments** come from the `Describer` that is bound, or from the `Hydrator`, if it is one. With neither of them bound these are the types of PHP.
 - **`--days`** is the same as for `sync:forget`, when it is not 30.
+
+## Signals
+
+The clients ask by themselves every minute. To let them know at once, say what has changed:
+
+```php
+public function __construct(private Signals $signals) {}
+
+$this->signals->changed("book:{$id}");     // in a job, a command of the console, an address of its own
+```
+
+In a command of sync it is `$context->changed("book:{$id}")`, as always. The names are those of `$context->follow()`. Whoever says it does not know who listens and by what: that is told by the modules, and there may be as many channels as you like.
+
+```php
+$module->signals(ToBrowsers::class, ToAnotherServer::class);     // classes with the interface SignalSender
+```
+
+- **A channel that has failed** is told to the log, and the others go on.
+- **Say it after the transaction.** Whoever hears it reads at once, and would read what was before. Said inside of one, it goes nowhere, and the log tells of it.
+- **It is no message to a person**: it has no words, and may be lost. The clients read again by time all the same.
 
 ## Jobs
 
