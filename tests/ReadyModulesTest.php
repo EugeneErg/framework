@@ -53,13 +53,17 @@ use EugeneErg\Framework\Sync\DatabaseMarks;
 use EugeneErg\Framework\Sync\SyncModule;
 use EugeneErg\Framework\SystemClock;
 use EugeneErg\Framework\Tests\Shop\Market\Desk;
+use EugeneErg\Framework\Tests\Shop\Market\Letter;
 use EugeneErg\Framework\Tests\Shop\Market\MarketModule;
 use EugeneErg\Framework\Tests\Shop\Shared\SharedModule;
 use EugeneErg\Framework\Tests\Shop\Shared\Users;
 use EugeneErg\Framework\Tests\Shop\Shared\Watch;
 use EugeneErg\Framework\Tests\Sync\Database as SyncDatabase;
 use EugeneErg\Framework\Tests\Sync\Driver;
+use EugeneErg\Preparer\Sql;
+use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\PreparerPdo\Connection;
+use EugeneErg\PreparerPdo\RowMapper;
 use EugeneErg\Sync\Contracts\Accounts;
 use EugeneErg\Sync\Contracts\Marks;
 use LogicException;
@@ -281,6 +285,28 @@ final class ReadyModulesTest extends TestCase
         $services = $app->start(new Environment(['DATABASE_DSN' => 'pgsql:host=127.0.0.1;port=1']));
         $this->expectExceptionMessageMatches('/SQLSTATE/'); // nobody is there; and a database may be without a password
         $services->get(Connection::class);
+    }
+
+    public function testRowsBecomeObjects(): void
+    {
+        $query = static fn(Connection $connection): array => $connection->fetchAll((new Rows())->select(['to' => Sql::value('Anna')]), class: Letter::class);
+        $environment = self::environment(Driver::PostgreSql);
+
+        self::assertEquals([new Letter('Anna')], $query((new App(new DatabaseModule()))->start($environment)->get(Connection::class)));
+
+        $mine = new class implements RowMapper {
+            #[Override]
+            public function map(array $row, string $class): object
+            {
+                throw new LogicException('of mine');
+            }
+        };
+        $app = new App(new DatabaseModule(), new MarketModule(static function (Definition $module) use ($mine): void {
+            $module->bind(RowMapper::class, $mine);
+            $module->share(RowMapper::class);
+        }));
+        $this->expectExceptionMessage('of mine');
+        $query($app->start($environment)->get(Connection::class));
     }
 
     public function testAnotherModuleMayGiveTheConnection(): void

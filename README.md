@@ -16,7 +16,7 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Who somebody is, and that he has signed in | [eugene-erg/auths](https://github.com/EugeneErg/auths), [eugene-erg/sessions](https://github.com/EugeneErg/sessions) |
 | A front on another domain | [chubbyphp/chubbyphp-cors](https://github.com/chubbyphp/chubbyphp-cors) |
 | Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
-| Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) |
+| Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo), [preparer-assert](https://github.com/EugeneErg/preparer-assert) |
 | Changes of the database | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
 | Work of the background | [eugene-erg/jobs](https://github.com/EugeneErg/jobs) |
 
@@ -74,7 +74,7 @@ A class or an interface of a library that a module shares may be taken without `
 
 | Module | What it gives | What it takes from the environment |
 | --- | --- | --- |
-| `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
+| `Database\DatabaseModule` | one `Connection` of [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) to PostgreSQL or MySQL 8.0, opened when it is needed; `fetchAll($query, class: Order::class)` makes [objects of the rows](https://github.com/EugeneErg/preparer-assert) | `DATABASE_DSN`, `DATABASE_USER`, `DATABASE_PASSWORD` |
 | `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), `Requests` and the format of the errors | |
 | `Cors\CorsModule` | a front on another domain may ask the application, by [chubbyphp-cors](https://github.com/chubbyphp/chubbyphp-cors) | `CORS_ORIGINS` |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
@@ -83,7 +83,7 @@ A class or an interface of a library that a module shares may be taken without `
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
-- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
+- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
