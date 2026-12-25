@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework\Modules;
 
+use EugeneErg\AssertContainer\Instance;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
@@ -14,7 +15,11 @@ use EugeneErg\Jobs\JobMethods;
 use EugeneErg\Jobs\SimpleSerializer;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Framework\ErrorLog;
+use EugeneErg\Framework\Signals\Channels;
 use EugeneErg\Sync\Contracts\Journal;
+use EugeneErg\Sync\Contracts\SignalSender;
+use EugeneErg\Sync\Signals;
+use EugeneErg\Sync\Topics;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -48,6 +53,9 @@ final readonly class ModuleMap
     /** @var list<class-string> what does the jobs */
     public array $jobs;
 
+    /** @var array<string, class-string<SignalSender>> by what the signals go, by the keys of the names */
+    public array $channels;
+
     /** @var array<string, class-string> of the console, by the keys of the names */
     public array $commands;
 
@@ -60,7 +68,7 @@ final readonly class ModuleMap
     /** @param array<Module> $modules */
     public function __construct(array $modules)
     {
-        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $jobs = $commands = [];
+        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $jobs = $channels = $commands = [];
 
         foreach ($modules as $module) {
             $definition = DefinedModule::of($module);
@@ -82,6 +90,7 @@ final readonly class ModuleMap
             $told = $definition->bindings();
             $syncs += $definition->syncs();
             $jobs += $definition->works();
+            $channels += $definition->channels();
             $commands += $definition->commands();
 
             foreach ($definition->settingsClasses() as $class) {
@@ -120,9 +129,20 @@ final readonly class ModuleMap
             }
         }
 
-        if ($syncs !== [] && !isset($makers[ClassKey::of(SyncSettings::class)])) {
-            $settings[ClassKey::of(SyncSettings::class)] = SyncSettings::class;
-            $given[SyncSettings::class] = [];
+        if (isset($makers[ClassKey::of(SignalSender::class)])) {
+            $channels[ClassKey::of(SignalSender::class)] = SignalSender::class; // one may be bound without a word about signals
+        }
+
+        if ($syncs !== [] || $channels !== []) {
+            if (!isset($makers[ClassKey::of(SyncSettings::class)])) {
+                $settings[ClassKey::of(SyncSettings::class)] = SyncSettings::class;
+                $given[SyncSettings::class] = [];
+            }
+
+            if (!isset($makers[ClassKey::of(Signals::class)])) {
+                $given[Channels::class] = ['all' => array_map(static fn(string $class): Instance => new Instance($class), $channels)];
+                $given[Signals::class] = static fn(Channels $channels, SyncSettings $settings, LoggerInterface $log): Signals => $channels->signals(new Topics($settings->secret->reveal()), $log);
+            }
         }
 
         $jobs = array_values($jobs);
@@ -152,6 +172,7 @@ final readonly class ModuleMap
         $this->settings = $settings;
         $this->syncs = array_values($syncs);
         $this->jobs = $jobs;
+        $this->channels = $channels;
         $this->commands = $commands;
         $this->migrations = $this->changes();
         $this->problems = [...$problems, ...$this->absent()];

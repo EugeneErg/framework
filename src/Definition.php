@@ -7,6 +7,7 @@ namespace EugeneErg\Framework;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
 use EugeneErg\Router\RouteGroup;
+use EugeneErg\Sync\Contracts\SignalSender;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
@@ -55,6 +56,14 @@ interface Definition
 
     /** @param class-string ...$classes whose methods do the work of the background, with #[Job] of jobs */
     public function jobs(string ...$classes): void;
+
+    /**
+     * By what the clients are told that something has changed. All that are named here are told, by Signals::changed()
+     * and by the commands of sync.
+     *
+     * @param class-string<SignalSender> ...$channels
+     */
+    public function signals(string ...$channels): void;
 
     /**
      * An address of its own, for what does not go through sync: a webhook, a file, the check of health.

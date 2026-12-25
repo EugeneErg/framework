@@ -15,11 +15,11 @@ use EugeneErg\Sync\Contracts\Accounts;
 use EugeneErg\Sync\Contracts\Hydrator;
 use EugeneErg\Sync\Contracts\Journal;
 use EugeneErg\Sync\Contracts\Marks;
-use EugeneErg\Sync\Contracts\SignalSender;
 use EugeneErg\Sync\Contracts\UnitOfWork;
 use EugeneErg\Sync\Limits;
 use EugeneErg\Sync\Schema\Compiler;
 use EugeneErg\Sync\SimpleHydrator;
+use EugeneErg\Sync\Signals;
 use EugeneErg\Sync\Sync;
 use Override;
 use Psr\Container\ContainerExceptionInterface;
@@ -91,7 +91,7 @@ final class Entry implements RequestHandlerInterface
             work: $this->given(UnitOfWork::class),
             marks: $this->given(Marks::class),
             journal: $this->given(Journal::class),
-            signals: $this->given(SignalSender::class),
+            signals: $this->services->get(Signals::class),
             logger: $this->services->get(LoggerInterface::class),
             limits: $this->given(Limits::class) ?? new Limits(),
         );
