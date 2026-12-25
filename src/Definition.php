@@ -41,9 +41,11 @@ interface Definition
      * their own.
      *
      * @param class-string                          $class
-     * @param array<array-key, mixed>|object|string $service as in bind()
+     * @param array<array-key, mixed>|object|string $service     as in bind()
+     * @param class-string                          ...$settings as in settings(), needed by nobody but this service: when a
+     *                                                           module binds one of its own, their variables may be absent
      */
-    public function offer(string $class, array|object|string $service): void;
+    public function offer(string $class, array|object|string $service, string ...$settings): void;
 
     /** @param class-string ...$classes the services other modules may take; any other is seen here only */
     public function share(string ...$classes): void;

@@ -86,7 +86,7 @@ A class or an interface of a library that a module shares may be taken without `
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
-- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule`, `SignInModule` and `UploadsModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others.
+- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule`, `SignInModule` and `UploadsModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others; the settings that only an offer needs are named with it, `offer(Bytes::class, …, UploadSettings::class)`, and are not asked for when it is not taken.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
@@ -364,7 +364,7 @@ return $this->files->give($request, $photo->file);
 ```
 
 - **Who brings it** is told by the `Accounts` of sync: `SignInModule` has them, and a class of yours must be shared, `$module->share(Accounts::class)`. A guest brings nothing.
-- **`UPLOADS_FOLDER`** must not be in the folder that the web server gives out: strangers send what is inside. All the servers of the application see the same one; for another storage bind `Bytes`.
+- **`UPLOADS_FOLDER`** must not be in the folder that the web server gives out: strangers send what is inside. All the servers of the application see the same one; for another storage bind and share `Bytes`, and there is no need of the variable.
 - **`uploads:forget`** removes what nobody has kept in time, and what was dropped: run it every day.
 
 ## Jobs
