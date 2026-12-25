@@ -7,6 +7,10 @@ namespace EugeneErg\Framework\Modules;
 use EugeneErg\AssertConsole\Console;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Console\Entry;
+use EugeneErg\Jobs\Contracts\Store;
+use EugeneErg\Jobs\InvalidJobs;
+use EugeneErg\Jobs\JobMethods;
+use EugeneErg\Jobs\Jobs;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Router\Routes;
@@ -24,6 +28,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Log\LoggerInterface;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -78,6 +83,23 @@ final readonly class Asked
                 }
             } catch (InvalidSchema $exception) {
                 $problems[] = new Problem(Sync::class, $exception->getMessage());
+            } catch (ReflectionException) { // there is no such class: the container tells it
+            }
+        }
+
+        if ($map->jobs !== []) {
+            array_push($classes, Jobs::class, Store::class, LoggerInterface::class, ...$map->jobs);
+
+            try {
+                foreach ($map->jobs as $class) {
+                    if (JobMethods::of([$class])->in() === []) {
+                        $problems[] = new Problem($class, 'It is given to the jobs, but has no public method with #[Job].');
+                    }
+                }
+
+                JobMethods::of($map->jobs);
+            } catch (InvalidJobs $exception) {
+                $problems[] = new Problem(Jobs::class, $exception->getMessage());
             } catch (ReflectionException) { // there is no such class: the container tells it
             }
         }

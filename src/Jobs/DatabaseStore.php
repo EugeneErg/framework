@@ -20,6 +20,7 @@ use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Type\BooleanType;
 use EugeneErg\PreparerPdo\Connection;
 use Override;
+use Random\Randomizer;
 
 /** The jobs in the database of the project: what is added in a transaction is there only if the transaction is. */
 final readonly class DatabaseStore implements Store
@@ -27,12 +28,15 @@ final readonly class DatabaseStore implements Store
     /** A deadlock with others is no reason to fail. */
     private const int ATTEMPTS = 5;
 
+    /** More than there are workers at one moment. */
+    private const int CANDIDATES = 100;
+
     public function __construct(private Connection $connection, private JobTables $tables) {}
 
     #[Override]
     public function add(NewJob $job): void
     {
-        $insert = $this->inserted($job);
+        $insert = $this->inserted($job, 0, null);
 
         if ($job->key !== null) {
             // the row stays locked until the transaction ends, and take() passes it by
@@ -45,34 +49,26 @@ final readonly class DatabaseStore implements Store
     #[Override]
     public function plan(NewJob $job): void
     {
-        $this->whole(fn(): int => $this->connection->execute($this->inserted($job)->onConflictDoNothing('name', 'place')));
+        $this->whole(fn(): int => $this->connection->execute($this->inserted($job, 0, null)->onConflictDoNothing('name', 'place')));
     }
 
     #[Override]
     public function take(array $seconds, DateTimeImmutable $now): ?TakenJob
     {
-        return $seconds === [] ? null : $this->whole(function () use ($seconds, $now): ?TakenJob {
-            $jobs = $this->tables->jobs;
-            $found = $this->connection->fetchOne((new Rows(limit: 1))
-                ->from($jobs)
-                ->where($jobs->name->in(...array_keys($seconds))->and($jobs->failed_at->isNull(), $jobs->getDateTime('at')->lessOrEquals($now)))
-                ->orderBy($jobs->at)
-                ->orderBy($jobs->id)
-                ->lock(wait: LockWait::SkipLocked)
-                ->select(['id' => $jobs->id, 'name' => $jobs->name, 'arguments' => $jobs->arguments, 'attempts' => $jobs->attempts]));
+        $jobs = $this->tables->jobs;
+        $isFree = $jobs->name->in(...array_keys($seconds))->and($jobs->failed_at->isNull(), $jobs->getDateTime('at')->lessOrEquals($now));
+        // to sort them, MySQL would lock them all, and the other workers would see nothing: so first who comes first, and then a lock of one
+        $first = $this->connection->fetchAll((new Rows(limit: self::CANDIDATES))->from($jobs)->where($isFree)->orderBy($jobs->at)->orderBy($jobs->id)->select(['id' => $jobs->id]));
 
-            if ($found === null) {
-                return null;
+        foreach ($first as $candidate) {
+            $job = $this->whole(fn(): ?TakenJob => $this->taken((new Row($candidate))->text('id'), $isFree, $seconds, $now));
+
+            if ($job !== null) {
+                return $job;
             }
+        }
 
-            $row = new Row($found);
-            $job = new TakenJob($row->text('id'), bin2hex(random_bytes(16)), $row->text('name'), $row->text('arguments'), max(0, $row->integer('attempts')) + 1);
-            $this->connection->execute((new UpdateQuery($jobs))
-                ->set(['token' => $job->token, 'place' => $job->id, 'attempts' => $job->attempt, 'at' => $now->setTimestamp($now->getTimestamp() + ($seconds[$job->name] ?? 0))])
-                ->where($jobs->id->equals($job->id)));
-
-            return $job;
-        });
+        return null;
     }
 
     #[Override]
@@ -129,6 +125,29 @@ final readonly class DatabaseStore implements Store
         return $this->changes((new DeleteQuery($this->tables->jobs))->where($this->failedOne($id)));
     }
 
+    /** @param array<string, positive-int> $seconds */
+    private function taken(string $id, BooleanType $isFree, array $seconds, DateTimeImmutable $now): ?TakenJob
+    {
+        $jobs = $this->tables->jobs;
+        $found = $this->connection->fetchOne((new Rows())
+            ->from($jobs)
+            ->where($jobs->id->equals($id)->and($isFree))
+            ->lock(wait: LockWait::SkipLocked)
+            ->select(['name' => $jobs->name, 'arguments' => $jobs->arguments, 'attempts' => $jobs->attempts]));
+
+        if ($found === null) {
+            return null; // another worker was quicker
+        }
+
+        $row = new Row($found);
+        $job = new TakenJob($id, bin2hex((new Randomizer())->getBytes(16)), $row->text('name'), $row->text('arguments'), $row->integer('attempts') + 1); // @phpstan-ignore argument.type (they are never less than 0)
+        $this->connection->execute((new UpdateQuery($jobs))
+            ->set(['token' => $job->token, 'place' => $id, 'attempts' => $job->attempt, 'at' => $now->setTimestamp($now->getTimestamp() + $seconds[$job->name])]) // @phpstan-ignore offsetAccess.notFound (it was looked for by these names)
+            ->where($jobs->id->equals($id)));
+
+        return $job;
+    }
+
     /** The row is put anew, and only if its place is free: a check before a change would leave a moment between them. */
     private function release(BooleanType $which, DateTimeImmutable $at, int $attempts, ?string $error): bool
     {
@@ -172,7 +191,7 @@ final readonly class DatabaseStore implements Store
             : $this->connection->transaction(static fn(): mixed => $work(), IsolationLevel::ReadCommitted, attempts: self::ATTEMPTS);
     }
 
-    private function inserted(NewJob $job, int $attempts = 0, ?string $error = null): InsertQuery
+    private function inserted(NewJob $job, int $attempts, ?string $error): InsertQuery
     {
         return (new InsertQuery($this->tables->jobs))->set([
             'id' => $job->id,

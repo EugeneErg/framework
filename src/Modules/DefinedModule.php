@@ -39,6 +39,9 @@ final class DefinedModule implements Definition
     /** @var array<string, class-string> */
     private array $syncs = [];
 
+    /** @var array<string, class-string> */
+    private array $jobs = [];
+
     /** @var list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
     private array $routes = [];
 
@@ -107,6 +110,14 @@ final class DefinedModule implements Definition
     }
 
     #[Override]
+    public function jobs(string ...$classes): void
+    {
+        foreach ($classes as $class) {
+            $this->jobs[ClassKey::of($class)] = $class;
+        }
+    }
+
+    #[Override]
     public function route(string $method, string $path, string $handler, Access|string $access): void
     {
         $this->routes[] = [$method, $path, $handler, $access];
@@ -156,6 +167,12 @@ final class DefinedModule implements Definition
     public function syncs(): array
     {
         return $this->syncs;
+    }
+
+    /** @return array<string, class-string> */
+    public function works(): array
+    {
+        return $this->jobs;
     }
 
     /** @return list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */

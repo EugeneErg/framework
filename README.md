@@ -18,6 +18,7 @@ A PHP framework assembled from independent libraries: explicit modules, the whol
 | Commands of the console | [eugene-erg/assert-console](https://github.com/EugeneErg/assert-console) |
 | Queries to PostgreSQL and MySQL | [eugeneerg/preparer](https://github.com/EugeneErg/Preparer), [preparer-pdo](https://github.com/EugeneErg/preparer-pdo) |
 | Changes of the database | [eugene-erg/migrations](https://github.com/EugeneErg/migrations) |
+| Work of the background | [eugene-erg/jobs](https://github.com/EugeneErg/jobs) |
 
 The libraries know nothing about the framework and work without it.
 
@@ -77,11 +78,12 @@ A class or an interface of a library that a module shares may be taken without `
 | `Http\WebModule` | the factories of PSR-17, by [nyholm/psr7](https://github.com/Nyholm/psr7), `Requests` and the format of the errors | |
 | `Cors\CorsModule` | a front on another domain may ask the application, by [chubbyphp-cors](https://github.com/chubbyphp/chubbyphp-cors) | `CORS_ORIGINS` |
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
+| `Jobs\JobsModule` | the [jobs](https://github.com/EugeneErg/jobs) of the background in that database, their table as a migration | |
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the accesses `SignedIn` and `SignedInByCookie` for routes; who asks, for sync; the command `sign-in:forget` | |
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
-- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
+- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule` and `SignInModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So may a module that you write for others.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
@@ -269,6 +271,9 @@ The services are made when a command needs them. The list, the help and `check` 
 | `migrate:assume <names>...` | writes down as done what the database has already |
 | `migrate:settle <name> --done` | tells about a step that was interrupted; `--done=false` to do it again |
 | `sync:schema` | writes `sync.schema.json`, see below |
+| `jobs:work [<queues>...]` | does the jobs, see [below](#jobs) |
+| `jobs:failed` | tells of the jobs that have failed and wait for you |
+| `jobs:retry <ids>...`, `jobs:forget <ids>...` | gives failed jobs their attempts again, or removes them; `--all` for all |
 
 ### The schema for the front
 
@@ -280,6 +285,32 @@ The services are made when a command needs them. The list, the help and `check` 
 - **The types of TypeScript** are made from this file by [the client](https://github.com/EugeneErg/sync-js#types): `npx @eugene-erg/sync sync.schema.json src/server.ts`. A front that uses what is gone does not compile.
 - **The rules of the arguments** come from the `Describer` that is bound, or from the `Hydrator`, if it is one. With neither of them bound these are the types of PHP.
 - **`--days`** is the same as for `sync:forget`, when it is not 30.
+
+## Jobs
+
+**`jobs()`** names the classes whose methods do the work of the background, with `#[Job]` of [jobs](https://github.com/EugeneErg/jobs). `JobsModule` keeps them in the database of the application.
+
+```php
+$module->jobs(Translator::class);
+```
+
+```php
+public function __construct(private Jobs $jobs) {}
+
+// in the transaction that saves the entry: a command of sync has one already
+$this->jobs->add(new TranslateEntry($entry->id, 'en'), key: "{$entry->id}:en");
+```
+
+`php console jobs:work` does them. Two ways to keep it going:
+
+- **Supervisor or systemd** run it all the time, and begin it anew when it ends. As many of them as you need: they do not hinder each other. SIGTERM lets the job end first, with `ext-pcntl`. After a new version of the code is laid out, restart them.
+- **Cron** runs `php console jobs:work --once --seconds=50` every minute, where nothing may run all the time. `--once` ends when there is nothing to do.
+
+- **`jobs:work mail`** does the jobs of that queue only, so that slow ones do not hold up the rest.
+- **A schedule**, `#[Every('0 3 * * *')]`, needs no cron of its own: a worker does it.
+- **What has failed for good** is in the log as an error, and in `jobs:failed`.
+- The arguments are written by `SimpleSerializer`, or by the `Serializer` you bind.
+- `check` tells of a job with a wrong method, two jobs of one name, and a schedule that is not a time.
 
 ## Migrations
 
