@@ -8,7 +8,9 @@ use Closure;
 use EugeneErg\AssertConsole\MemoryOutput;
 use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\App;
+use EugeneErg\Framework\Database\DatabaseModule;
 use EugeneErg\Framework\Definition;
+use EugeneErg\Framework\Sync\SyncModule;
 use EugeneErg\Framework\Tests\Shop\Shared\SharedModule;
 use EugeneErg\Framework\Tests\Sync\Counters;
 use EugeneErg\Sync\Attributes\Read;
@@ -64,6 +66,19 @@ final class SchemaTest extends TestCase
 
         self::assertSame([0, ["{$this->file} is as the code is."], []], $this->schema($this->app(), $this->file));
         self::assertSame([0, ["{$this->file} is as the code is."], []], $this->schema($this->app(), $this->file, '--check'));
+    }
+
+    /** @throws InvalidDocument */
+    public function testAnApplicationWithNothingForTheFrontYetHasAnEmptyOne(): void
+    {
+        $empty = new App(new DatabaseModule(), new SyncModule(), new SharedModule());
+
+        self::assertSame([0, ["{$this->file} is written."], []], $this->schema($empty, $this->file));
+
+        $document = $this->written();
+        self::assertSame([[], [], []], [$document->types, $document->reads, $document->commands]);
+        self::assertSame([0, ["{$this->file} is as the code is."], []], $this->schema($empty, $this->file, '--check'));
+        self::assertSame([0, ["{$this->file} is written."], []], $this->schema($this->app(), $this->file), 'what is new breaks nobody');
     }
 
     public function testItIsWrittenIntoTheUsualFile(): void

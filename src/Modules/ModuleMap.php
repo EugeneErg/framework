@@ -9,10 +9,12 @@ use EugeneErg\Framework\Http\SyncSettings;
 use EugeneErg\Framework\Module;
 use EugeneErg\Framework\SystemClock;
 use EugeneErg\Jobs\Contracts\Serializer;
+use EugeneErg\Jobs\Contracts\Store;
 use EugeneErg\Jobs\JobMethods;
 use EugeneErg\Jobs\SimpleSerializer;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Framework\ErrorLog;
+use EugeneErg\Sync\Contracts\Journal;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -35,6 +37,10 @@ final readonly class ModuleMap
 
     /** @var array<string, class-string> by the keys of the names */
     public array $settings;
+
+    /** Whether there is where to keep them: their commands are there before the first module has something to do. */
+    public bool $hasSync;
+    public bool $hasJobs;
 
     /** @var list<class-string> what is given to sync */
     public array $syncs;
@@ -121,7 +127,10 @@ final readonly class ModuleMap
 
         $jobs = array_values($jobs);
 
-        if ($jobs !== []) {
+        $this->hasSync = $syncs !== [] || isset($given[Journal::class]);
+        $this->hasJobs = $jobs !== [] || isset($given[Store::class]);
+
+        if ($this->hasJobs) {
             $given[JobMethods::class] = static fn(): JobMethods => JobMethods::of($jobs);
 
             if (!isset($makers[ClassKey::of(Serializer::class)])) {
