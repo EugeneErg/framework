@@ -13,10 +13,7 @@ use EugeneErg\Auths\ValueObjects\ProviderType;
 use EugeneErg\Auths\ValueObjects\UserId;
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
-use EugeneErg\Preparer\Query\UpdateQuery;
 use EugeneErg\Preparer\Type\BooleanType;
 use Override;
 
@@ -27,7 +24,7 @@ final readonly class DatabaseInboundRequests implements InboundRequestRepository
     #[Override]
     public function add(InboundRequest $request): void
     {
-        $this->connection->execute((new InsertQuery($this->tables->requests))->set([
+        $this->connection->execute((new Rows())->insert($this->tables->requests, [
             'code_hash' => $request->codeHash,
             'browser_token_hash' => $request->browserTokenHash,
             'type' => $request->type->value,
@@ -57,12 +54,13 @@ final readonly class DatabaseInboundRequests implements InboundRequestRepository
     {
         $requests = $this->tables->requests;
 
-        return $this->connection->execute((new UpdateQuery($requests))
-            ->set(['approved_by' => $approvedBy->value])
+        return $this->connection->execute((new Rows())
+            ->from($requests)
             ->where($requests->code_hash->equals($codeHash)->and(
                 $requests->approved_by->isNull(),
                 $requests->getDateTime('expires_at')->greater($now),
-            ))) === 1;
+            ))
+            ->update($requests, ['approved_by' => $approvedBy->value])) === 1;
     }
 
     #[Override]
@@ -70,7 +68,7 @@ final readonly class DatabaseInboundRequests implements InboundRequestRepository
     {
         $requests = $this->tables->requests;
 
-        return $this->connection->execute((new DeleteQuery($requests))->where($requests->browser_token_hash->equals($browserTokenHash))) === 1;
+        return $this->connection->execute((new Rows())->from($requests)->where($requests->browser_token_hash->equals($browserTokenHash))->delete($requests)) === 1;
     }
 
     private function find(BooleanType $isAsked, DateTimeImmutable $now): ?InboundRequest

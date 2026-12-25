@@ -7,7 +7,7 @@ namespace EugeneErg\Framework\SignIn;
 use EugeneErg\AssertConsole\Attributes\Command;
 use EugeneErg\AssertConsole\Output;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
+use EugeneErg\Preparer\Source\Rows;
 use Psr\Clock\ClockInterface;
 
 /** @internal */
@@ -31,7 +31,7 @@ final readonly class ForgetSignIns
             [$this->tables->requests, 'expires_at', $now],
             [$this->sessions->sessions, 'expires_at', $now],
         ] as [$table, $column, $moment]) {
-            $removed += $this->connection->execute((new DeleteQuery($table))->where($table->getDateTime($column)->less($moment)));
+            $removed += $this->connection->execute((new Rows())->from($table)->where($table->getDateTime($column)->less($moment))->delete($table));
         }
 
         $output->line("Removed: {$removed}.");

@@ -40,7 +40,7 @@ final readonly class DatabaseStore implements Store
 
         if ($job->key !== null) {
             // the row stays locked until the transaction ends, and take() passes it by
-            $insert->onConflictUpdate(['name', 'place'], ['id' => $job->id, 'arguments' => $job->arguments, 'at' => $job->at, 'attempts' => 0, 'error' => null]);
+            $insert = $insert->onConflictUpdate(['name', 'place'], ['id' => $job->id, 'arguments' => $job->arguments, 'at' => $job->at, 'attempts' => 0, 'error' => null]);
         }
 
         $this->whole(fn(): int => $this->connection->execute($insert));
@@ -49,7 +49,7 @@ final readonly class DatabaseStore implements Store
     #[Override]
     public function plan(NewJob $job): void
     {
-        $this->whole(fn(): int => $this->connection->execute($this->inserted($job, 0, null)->onConflictDoNothing('name', 'place')));
+        $this->whole(fn(): int => $this->connection->execute($this->inserted($job, 0, null)->onConflictDoNothing(['name', 'place'])));
     }
 
     #[Override]
@@ -74,13 +74,13 @@ final readonly class DatabaseStore implements Store
     #[Override]
     public function keep(TakenJob $job, DateTimeImmutable $until): bool
     {
-        return $this->changes((new UpdateQuery($this->tables->jobs))->set(['at' => $until])->where($this->own($job)));
+        return $this->changes((new Rows())->from($this->tables->jobs)->where($this->own($job))->update($this->tables->jobs, ['at' => $until]));
     }
 
     #[Override]
     public function done(TakenJob $job): bool
     {
-        return $this->changes((new DeleteQuery($this->tables->jobs))->where($this->own($job)));
+        return $this->changes((new Rows())->from($this->tables->jobs)->where($this->own($job))->delete($this->tables->jobs));
     }
 
     #[Override]
@@ -92,7 +92,7 @@ final readonly class DatabaseStore implements Store
     #[Override]
     public function fail(TakenJob $job, DateTimeImmutable $now, string $error): bool
     {
-        return $this->changes((new UpdateQuery($this->tables->jobs))->set(['token' => null, 'error' => $error, 'failed_at' => $now])->where($this->own($job)));
+        return $this->changes((new Rows())->from($this->tables->jobs)->where($this->own($job))->update($this->tables->jobs, ['token' => null, 'error' => $error, 'failed_at' => $now]));
     }
 
     #[Override]
@@ -122,7 +122,7 @@ final readonly class DatabaseStore implements Store
     #[Override]
     public function forget(string $id): bool
     {
-        return $this->changes((new DeleteQuery($this->tables->jobs))->where($this->failedOne($id)));
+        return $this->changes((new Rows())->from($this->tables->jobs)->where($this->failedOne($id))->delete($this->tables->jobs));
     }
 
     /** @param array<string, positive-int> $seconds */
@@ -141,9 +141,10 @@ final readonly class DatabaseStore implements Store
 
         $row = new Row($found);
         $job = new TakenJob($id, bin2hex((new Randomizer())->getBytes(16)), $row->text('name'), $row->text('arguments'), $row->integer('attempts') + 1); // @phpstan-ignore argument.type (they are never less than 0)
-        $this->connection->execute((new UpdateQuery($jobs))
-            ->set(['token' => $job->token, 'place' => $id, 'attempts' => $job->attempt, 'at' => $now->setTimestamp($now->getTimestamp() + $seconds[$job->name])]) // @phpstan-ignore offsetAccess.notFound (it was looked for by these names)
-            ->where($jobs->id->equals($id)));
+        $this->connection->execute((new Rows())
+            ->from($jobs)
+            ->where($jobs->id->equals($id))
+            ->update($jobs, ['token' => $job->token, 'place' => $id, 'attempts' => $job->attempt, 'at' => $now->setTimestamp($now->getTimestamp() + $seconds[$job->name])])); // @phpstan-ignore offsetAccess.notFound (it was looked for by these names)
 
         return $job;
     }
@@ -161,8 +162,8 @@ final readonly class DatabaseStore implements Store
 
             $row = new Row($found);
             $id = $row->text('id');
-            $this->connection->execute((new DeleteQuery($jobs))->where($jobs->id->equals($id)));
-            $this->connection->execute($this->inserted(new NewJob($id, $row->text('name'), $row->text('arguments'), $row->textOrNull('job_key'), $at), $attempts, $error)->onConflictDoNothing('name', 'place'));
+            $this->connection->execute((new Rows())->from($jobs)->where($jobs->id->equals($id))->delete($jobs));
+            $this->connection->execute($this->inserted(new NewJob($id, $row->text('name'), $row->text('arguments'), $row->textOrNull('job_key'), $at), $attempts, $error)->onConflictDoNothing(['name', 'place']));
 
             return true;
         });
@@ -193,7 +194,7 @@ final readonly class DatabaseStore implements Store
 
     private function inserted(NewJob $job, int $attempts, ?string $error): InsertQuery
     {
-        return (new InsertQuery($this->tables->jobs))->set([
+        return (new Rows())->insert($this->tables->jobs, [
             'id' => $job->id,
             'name' => $job->name,
             'arguments' => $job->arguments,

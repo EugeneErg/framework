@@ -6,8 +6,6 @@ namespace EugeneErg\Framework\Sync;
 
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Sync\Contracts\Marks;
 use EugeneErg\Sync\Reading\Choices;
@@ -61,7 +59,7 @@ final readonly class DatabaseMarks implements Marks
             'records' => json_encode((object) $fingerprint->records, JSON_THROW_ON_ERROR),
             'expires_at' => $now->setTimestamp($now->getTimestamp() + $seconds),
         ];
-        $this->connection->execute((new InsertQuery($this->tables->marks))->set(['mark' => $mark, ...$values])->onConflictUpdate(['mark'], $values));
+        $this->connection->execute((new Rows())->insert($this->tables->marks, ['mark' => $mark, ...$values])->onConflictUpdate(['mark'], $values));
     }
 
     /** Removes the marks nobody may use any more. */
@@ -69,6 +67,6 @@ final readonly class DatabaseMarks implements Marks
     {
         $marks = $this->tables->marks;
 
-        return $this->connection->execute((new DeleteQuery($marks))->where($marks->getDateTime('expires_at')->lessOrEquals($this->clock->now())));
+        return $this->connection->execute((new Rows())->from($marks)->where($marks->getDateTime('expires_at')->lessOrEquals($this->clock->now()))->delete($marks));
     }
 }

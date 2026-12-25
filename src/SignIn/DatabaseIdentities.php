@@ -12,8 +12,6 @@ use EugeneErg\Auths\ValueObjects\ProviderType;
 use EugeneErg\Auths\ValueObjects\UserId;
 use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
-use EugeneErg\Preparer\Query\DeleteQuery;
-use EugeneErg\Preparer\Query\InsertQuery;
 use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Type\BooleanType;
 use Override;
@@ -56,16 +54,17 @@ final readonly class DatabaseIdentities implements IdentityRepositoryInterface
     #[Override]
     public function claim(ProviderType $type, ChannelAddress $address, UserId $userId, DateTimeImmutable $createdAt): bool
     {
-        return $this->connection->execute((new InsertQuery($this->tables->identities))
-            ->set(['type' => $type->value, 'address' => $address->value, 'user_id' => $userId->value, 'created_at' => $createdAt])
-            ->onConflictDoNothing('type', 'address')) === 1;
+        return $this->connection->execute((new Rows())->insert($this->tables->identities, ['type' => $type->value, 'address' => $address->value, 'user_id' => $userId->value, 'created_at' => $createdAt])
+            ->onConflictDoNothing(['type', 'address'])) === 1;
     }
 
     #[Override]
     public function release(ProviderType $type, ChannelAddress $address, UserId $userId): bool
     {
-        return $this->connection->execute((new DeleteQuery($this->tables->identities))
-            ->where($this->is($type, $address)->and($this->tables->identities->user_id->equals($userId->value)))) === 1;
+        return $this->connection->execute((new Rows())
+            ->from($this->tables->identities)
+            ->where($this->is($type, $address)->and($this->tables->identities->user_id->equals($userId->value)))
+            ->delete($this->tables->identities)) === 1;
     }
 
     private function is(ProviderType $type, ChannelAddress $address): BooleanType
