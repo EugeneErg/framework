@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Tests;
 
 use EugeneErg\AssertConsole\MemoryOutput;
+use EugeneErg\AssertContainer\Problem;
 use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\App;
 use EugeneErg\Framework\Cors\CorsModule;
@@ -21,8 +22,11 @@ use EugeneErg\Framework\Tests\Sync\Driver;
 use EugeneErg\Framework\Uploads\UploadsModule;
 use EugeneErg\Framework\Uploads\AccountOwners;
 use EugeneErg\Sync\Contracts\Accounts;
+use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Sync\Contracts\Unauthenticated;
+use EugeneErg\Sync\Testing\Front;
 use EugeneErg\Uploads\Limits;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use Override;
 use PHPUnit\Framework\Attributes\CoversNamespace;
@@ -82,6 +86,32 @@ final class UploadsTest extends TestCase
         self::assertSame(["{$this->folder}/" . substr($file->id, 0, 2) . "/{$file->id}"], $this->files());
     }
 
+    public function testACommandOfSyncKeepsTheFileOfItsUser(): void
+    {
+        $app = self::app(new UploadsModule());
+        $this->told($app, 'migrate');
+        $anna = $this->front($app, 'anna');
+        $photo = $anna->file('meow');
+        $id = $anna->run('addPhoto', ['photo' => $photo])->result;
+
+        self::assertSame([$id], $this->database->values('SELECT id FROM uploads WHERE expires_at IS NULL'));
+        self::assertStringEqualsFile($this->files()[0] ?? '', 'meow');
+
+        $second = $anna->file('meow');
+        self::assertSame('not_a_photo', $anna->refusal('addPhoto', ['photo' => $second, 'type' => 'image/png'])->reason);
+        self::assertSame([1], $this->database->values('SELECT count(*) FROM uploads WHERE expires_at IS NULL'), 'what was refused is not kept');
+
+        $this->expectExceptionMessage("The file {$second} is not here: bring it first.");
+        $this->front($app, 'boris')->run('addPhoto', ['photo' => $second]);
+    }
+
+    public function testNobodyTakesTheFilesOfTheCommands(): void
+    {
+        $problems = self::app()->check($this->environment())->problems;
+
+        self::assertStringContainsString(Files::class, Problem::texts($problems));
+    }
+
     public function testAGuestBringsNothing(): void
     {
         $app = self::app(new UploadsModule());
@@ -134,20 +164,19 @@ final class UploadsTest extends TestCase
         self::assertSame('Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires', $answer->getHeaderLine('Access-Control-Expose-Headers'));
     }
 
-    private static function app(UploadsModule $uploads, CorsModule ...$cors): App
+    private static function app(CorsModule|UploadsModule ...$more): App
     {
         return new App(
             new DatabaseModule(),
             new WebModule(),
             new SyncModule(),
-            $uploads,
             new SharedModule(static function (Definition $module): void {
-                $module->bind(Album::class, []);
+                $module->sync(Album::class);
                 $module->bind(Accounts::class, Users::class);
                 $module->bind(ClockInterface::class, Watch::class);
                 $module->share(Accounts::class, ClockInterface::class);
             }),
-            ...$cors,
+            ...$more,
         );
     }
 
@@ -163,6 +192,11 @@ final class UploadsTest extends TestCase
             'UPLOADS_FOLDER' => $this->folder,
             'CORS_ORIGINS' => 'https://shop.example',
         ]);
+    }
+
+    private function front(App $app, string $user): Front
+    {
+        return new Front($app->http($this->environment()), new Psr17Factory(), ['User' => $user]);
     }
 
     /** @param array<string, string> $headers */

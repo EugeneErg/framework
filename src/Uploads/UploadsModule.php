@@ -7,6 +7,7 @@ namespace EugeneErg\Framework\Uploads;
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Module;
 use EugeneErg\Router\ForEveryone;
+use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Uploads\Contracts\Bytes;
 use EugeneErg\Uploads\Contracts\Owners;
 use EugeneErg\Uploads\Contracts\Records;
@@ -31,6 +32,7 @@ final readonly class UploadsModule implements Module
         $module->offer(Records::class, DatabaseRecords::class);
         $module->offer(Bytes::class, static fn(UploadSettings $settings): Bytes => new Disk($settings->folder));
         $module->offer(Owners::class, AccountOwners::class);
+        $module->offer(Files::class, AccountFiles::class);
         $module->bind(Uploads::class, ['limits' => $this->limits]);
         $module->share(Uploads::class);
         $module->migrations(CreateUploadTable::class);

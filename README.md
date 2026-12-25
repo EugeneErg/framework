@@ -323,13 +323,33 @@ new App(..., new UploadsModule(new Limits(size: 10 * 1024 * 1024)));
 UPLOADS_FOLDER="/srv/shop/files"
 ```
 
-A file has come whole, and waits a week for you to keep it. Keep it in the transaction with the row about it: they are there both, or none of them.
+A file has come whole, and waits a week for you to keep it. A command of sync is a transaction already, so the file and the row about it are there both, or none of them:
 
 ```php
-public function __construct(private Uploads $uploads, private Connection $database, private Photos $photos) {}
+final readonly class AddPhoto
+{
+    public function __construct(#[KeyOf(AdView::class)] public int $ad, #[File] public string $photo) {}
+}
 
+#[Command('addPhoto', rejects: ['not_a_photo' => 'It is no picture.'])]
+public function add(AddPhoto $new, Context $context): void
+{
+    if (!in_array($this->uploads->type($new->photo), FileResponses::IMAGES, true)) {     // by its content, not by what is said of it
+        throw new Rejected('not_a_photo', 'It is no picture.');
+    }
+
+    $this->uploads->keep($new->photo);
+    $this->photos->add($new->ad, $new->photo);
+    $context->changed("ad:{$new->ad}");
+}
+```
+
+The front gives the command with the name it has made for the file, and here it is the id already. While the file has not come, the command waits.
+
+Without sync the file is found by its name, or by the last part of its address:
+
+```php
 $file = $this->uploads->ready($user->id, $name) ?? throw new NoSuchFile();
-$this->uploads->type($file->id);                   // by its content, and not by what is said of it
 
 $this->database->transaction(function () use ($file, $ad): void {
     $this->uploads->keep($file);

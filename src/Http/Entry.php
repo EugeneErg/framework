@@ -12,6 +12,7 @@ use EugeneErg\Router\Refusals;
 use EugeneErg\Router\Router;
 use EugeneErg\Router\Routes;
 use EugeneErg\Sync\Contracts\Accounts;
+use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Sync\Contracts\Hydrator;
 use EugeneErg\Sync\Contracts\Journal;
 use EugeneErg\Sync\Contracts\Marks;
@@ -94,6 +95,7 @@ final class Entry implements RequestHandlerInterface
             signals: $this->services->get(Signals::class),
             logger: $this->services->get(LoggerInterface::class),
             limits: $this->given(Limits::class) ?? new Limits(),
+            files: $this->given(Files::class),
         );
     }
 
