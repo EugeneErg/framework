@@ -109,6 +109,24 @@ final class UploadsTest extends TestCase
         $this->front($app, 'boris')->run('addPhoto', ['photo' => $second]);
     }
 
+    public function testAPhotoHasASmallerCopy(): void
+    {
+        $app = self::app(new UploadsModule());
+        $this->told($app, 'migrate');
+        $image = imagecreatetruecolor(80, 40);
+        self::assertNotFalse($image);
+        ob_start();
+        imagepng($image);
+        $name = $this->front($app, 'anna')->file((string) ob_get_clean());
+        $album = $app->start($this->environment())->get(Album::class);
+        $photo = $album->uploads->ready('anna', $name)->id ?? '';
+        $copy = $album->copies->of($photo, 20) ?? '';
+
+        self::assertSame('image/webp', $album->uploads->type($copy));
+        self::assertSame($copy, $album->copies->of($photo, 20));
+        self::assertCount(2, $this->files());
+    }
+
     public function testAnotherStorageNeedsNoFolder(): void
     {
         $elsewhere = "{$this->folder}/elsewhere";

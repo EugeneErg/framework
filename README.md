@@ -363,6 +363,16 @@ $this->database->transaction(function () use ($file, $ad): void {
 return $this->files->give($request, $photo->file);
 ```
 
+A phone takes photos of several megabytes. `SmallerCopies` gives one that fits into a square, made when it is asked for first:
+
+```php
+$small = $this->copies->of($photo->file, 400) ?? throw new NoSuchPhoto();
+
+return $this->files->give($request, $small);
+```
+
+For it `composer require intervention/image`, or bind a `Shrinker` of yours. To strangers give only copies: the file itself may tell where the photo was taken. More: [uploads](https://github.com/EugeneErg/uploads#smaller-copies).
+
 - **Who brings it** is told by the `Accounts` of sync: `SignInModule` has them, and a class of yours must be shared, `$module->share(Accounts::class)`. A guest brings nothing.
 - **`UPLOADS_FOLDER`** must not be in the folder that the web server gives out: strangers send what is inside. All the servers of the application see the same one; for another storage bind and share `Bytes`, and there is no need of the variable.
 - **`uploads:forget`** removes what nobody has kept in time, and what was dropped: run it every day.
