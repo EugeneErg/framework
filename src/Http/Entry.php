@@ -8,7 +8,9 @@ use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertHttp\Failures;
 use EugeneErg\AssertHttp\Problems\Failure;
 use EugeneErg\AssertHttp\Problems\Problem;
+use EugeneErg\Framework\SignIn\Having;
 use EugeneErg\Router\Refusals;
+use EugeneErg\Router\Route;
 use EugeneErg\Router\Router;
 use EugeneErg\Router\Routes;
 use EugeneErg\Sync\Contracts\Accounts;
@@ -101,7 +103,11 @@ final class Entry implements RequestHandlerInterface
 
     private function router(): Router
     {
-        return new Router($this->routes, $this->services, $this->given(Refusals::class) ?? new ProblemRefusals($this->problems()));
+        $routes = array_map(fn(Route $route): Route => $route->access instanceof Having
+            ? new Route($route->method, $route->path, $route->handler, $route->access->with($this->services))
+            : $route, $this->routes->all);
+
+        return new Router(new Routes(...$routes), $this->services, $this->given(Refusals::class) ?? new ProblemRefusals($this->problems()));
     }
 
     /**
