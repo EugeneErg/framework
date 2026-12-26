@@ -82,11 +82,12 @@ A class or an interface of a library that a module shares may be taken without `
 | `Sync\SyncModule` | the journal, the marks and the transactions of sync in that database, their tables as a migration, the command `sync:forget` | |
 | `Jobs\JobsModule` | the [jobs](https://github.com/EugeneErg/jobs) of the background in that database, their table as a migration | |
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the accesses `SignedIn` and `SignedInByCookie` for routes; who asks, for sync; the command `sign-in:forget` | |
+| `SignInByCode\SignInByCodeModule` | [signing in](#signing-in) by a code sent to an email, a phone or by a messenger, on top of `SignInModule`: the routes `/sign-in/code`, `/sign-in` and `/sign-out` | `CODE_SECRET`, `CODES_BY`, `MAIL_FROM` |
 | `Uploads\UploadsModule` | takes [files](#files) by pieces at `/files`; what files there are is in that database, their table as a migration; the command `uploads:forget` | `UPLOADS_FOLDER` |
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
-- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule`, `SignInModule` and `UploadsModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others; the settings that only an offer needs are named with it, `offer(Bytes::class, …, UploadSettings::class)`, and are not asked for when it is not taken.
+- **A part of it**: bind that contract in a module of yours. `WebModule`, `SyncModule`, `JobsModule`, `SignInModule`, `SignInByCodeModule` and `UploadsModule` do not `bind()` but `offer()`: an offer is taken when nobody binds. So does `DatabaseModule` with the `RowMapper`. So may a module that you write for others; the settings that only an offer needs are named with it, `offer(Bytes::class, …, UploadSettings::class)`, and are not asked for when it is not taken.
 - **The whole**: leave it out, and write a module of your own that binds and shares the same contracts.
 
 **`sync:forget`** removes what is out of date: run it every day. A command is remembered for 30 days, and `--days` says otherwise; sent again after that, it would be done twice.
@@ -100,6 +101,50 @@ How the storage of sync works:
 - The id of an account and a temporary id are at most 255 characters.
 
 ### Signing in
+
+`SignInByCodeModule` sends a code to an address, and lets in whoever enters it; a new address is a new user. It stands on `SignInModule`, which keeps in the database what has to be remembered:
+
+```php
+new SignInModule(),
+new SignInByCodeModule(),
+```
+
+| | |
+| --- | --- |
+| `POST /sign-in/code` | sends a code to the `address`, answers by its `id` |
+| `POST /sign-in` | takes the `id` and the `code`, answers by the `user` and his `token` |
+| `POST /sign-out` | ends the session of the token |
+
+`CODE_SECRET` is at least 32 random bytes. `CODES_BY=log` writes the codes to the log, for the computer where the site is made, and `CODES_BY=mail` sends them by `mail()`, from `MAIL_FROM`. The rest is offered, so bind yours in its place:
+
+| | By default |
+| --- | --- |
+| `CodeSenderInterface` | the two ways above; with one of your own `CODES_BY` is not needed |
+| `Users` | there is no table of users: an id is made up, and everybody is let in |
+| `Addresses` | emails, without regard to the case |
+| `OtpPolicy` | 6 digits for 5 minutes, 5 attempts, 5 codes an hour to one address |
+
+```php
+$module->uses(SignInByCodeModule::class);
+$module->bind(Users::class, Buyers::class);
+
+final readonly class Buyers implements Users
+{
+    public function register(Proof $proof): UserId              // in one transaction with writing down whose the address is
+    {
+        return new UserId((string) $this->buyers->add($proof->address->value));
+    }
+
+    public function mayEnter(UserId $user): bool                // when you block somebody, end his sessions too: endAll()
+    {
+        return !$this->buyers->isBlocked((int) $user->value);
+    }
+}
+```
+
+`Users` and `Addresses` are bound only; `CodeSenderInterface` and `OtpPolicy` are of a library, so `share()` them too. For phones say `new SignInByCodeModule('phone')`, and for a cookie instead of the header `new SignInByCodeModule(isByCookie: true)`.
+
+#### Another way to sign in
 
 With `SignInModule` a module of yours takes `Identities` and `Sessions` at once, and binds the ways to sign in that it has:
 
