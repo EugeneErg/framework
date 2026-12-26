@@ -11,8 +11,11 @@ use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Uploads\Contracts\Bytes;
 use EugeneErg\Uploads\Contracts\Owners;
 use EugeneErg\Uploads\Contracts\Records;
+use EugeneErg\Uploads\Contracts\Shrinker;
 use EugeneErg\Uploads\Disk;
+use EugeneErg\Uploads\InterventionShrinker;
 use EugeneErg\Uploads\Limits;
+use EugeneErg\Uploads\SmallerCopies;
 use EugeneErg\Uploads\TusHandler;
 use EugeneErg\Uploads\Uploads;
 use Override;
@@ -32,8 +35,10 @@ final readonly class UploadsModule implements Module
         $module->offer(Bytes::class, static fn(UploadSettings $settings): Bytes => new Disk($settings->folder), UploadSettings::class);
         $module->offer(Owners::class, AccountOwners::class);
         $module->offer(Files::class, AccountFiles::class);
+        $module->offer(Shrinker::class, static fn(): Shrinker => new InterventionShrinker());
         $module->bind(Uploads::class, ['limits' => $this->limits]);
-        $module->share(Uploads::class);
+        $module->bind(SmallerCopies::class, []);
+        $module->share(Uploads::class, SmallerCopies::class);
         $module->migrations(CreateUploadTable::class);
         $module->command(ForgetUploads::class);
 
