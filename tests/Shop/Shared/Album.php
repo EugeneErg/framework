@@ -7,12 +7,13 @@ namespace EugeneErg\Framework\Tests\Shop\Shared;
 use EugeneErg\Sync\Attributes\Command;
 use EugeneErg\Sync\Commands\Context;
 use EugeneErg\Sync\Commands\Rejected;
+use EugeneErg\Uploads\SmallerCopies;
 use EugeneErg\Uploads\Uploads;
 
 /** A class of the application that keeps files. */
 final readonly class Album
 {
-    public function __construct(public Uploads $uploads) {}
+    public function __construct(public Uploads $uploads, public SmallerCopies $copies) {}
 
     /** @throws Rejected */
     #[Command('addPhoto', rejects: ['not_a_photo' => 'It is something else.'])]
