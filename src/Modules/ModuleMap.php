@@ -117,7 +117,7 @@ final readonly class ModuleMap
         $offered = [];
 
         foreach ($defined as $definition) {
-            foreach ($definition->offers() as $key => [$class, $service]) {
+            foreach ($definition->offers() as $key => [$class, $service, $needed]) {
                 $other = $offered[$key] ?? null;
 
                 if ($other !== null) {
@@ -125,6 +125,12 @@ final readonly class ModuleMap
                 } elseif (!isset($makers[$key])) {
                     $offered[$key] = $makers[$key] = $definition;
                     $given[$class] = $service;
+
+                    foreach ($needed as $one) {
+                        $settings[ClassKey::of($one)] = $one;
+                        $makers[ClassKey::of($one)] = $definition;
+                        $given[$one] = [];
+                    }
                 }
             }
         }

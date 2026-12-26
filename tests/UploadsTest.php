@@ -12,7 +12,9 @@ use EugeneErg\Framework\Cors\CorsModule;
 use EugeneErg\Framework\Database\DatabaseModule;
 use EugeneErg\Framework\Definition;
 use EugeneErg\Framework\Http\WebModule;
+use EugeneErg\Framework\Module;
 use EugeneErg\Framework\Sync\SyncModule;
+use EugeneErg\Framework\Tests\Shop\Market\MarketModule;
 use EugeneErg\Framework\Tests\Shop\Shared\Album;
 use EugeneErg\Framework\Tests\Shop\Shared\SharedModule;
 use EugeneErg\Framework\Tests\Shop\Shared\Users;
@@ -25,6 +27,8 @@ use EugeneErg\Sync\Contracts\Accounts;
 use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Sync\Contracts\Unauthenticated;
 use EugeneErg\Sync\Testing\Front;
+use EugeneErg\Uploads\Contracts\Bytes;
+use EugeneErg\Uploads\Disk;
 use EugeneErg\Uploads\Limits;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
@@ -105,6 +109,28 @@ final class UploadsTest extends TestCase
         $this->front($app, 'boris')->run('addPhoto', ['photo' => $second]);
     }
 
+    public function testAnotherStorageNeedsNoFolder(): void
+    {
+        $elsewhere = "{$this->folder}/elsewhere";
+        $app = self::app(new UploadsModule(), new MarketModule(static function (Definition $module) use ($elsewhere): void {
+            $module->bind(Bytes::class, new Disk($elsewhere));
+            $module->share(Bytes::class);
+        }));
+        $environment = $this->environment(['UPLOADS_FOLDER' => null]);
+        self::assertSame([], $app->check($environment)->problems);
+        $app->console($environment, new MemoryOutput())->run(['console', 'migrate']);
+        $photo = (new Front($app->http($environment), new Psr17Factory(), ['User' => 'anna']))->file('meow');
+        $id = $app->start($environment)->get(Album::class)->uploads->ready('anna', $photo)->id ?? '';
+        $file = "{$elsewhere}/" . substr($id, 0, 2) . "/{$id}";
+        self::assertStringEqualsFile($file, 'meow');
+
+        unlink($file);
+        rmdir(\dirname($file));
+
+        $this->expectExceptionMessage('UPLOADS_FOLDER');
+        self::app(new UploadsModule())->start($environment);
+    }
+
     public function testNobodyTakesTheFilesOfTheCommands(): void
     {
         $problems = self::app()->check($this->environment())->problems;
@@ -164,7 +190,7 @@ final class UploadsTest extends TestCase
         self::assertSame('Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires', $answer->getHeaderLine('Access-Control-Expose-Headers'));
     }
 
-    private static function app(CorsModule|UploadsModule ...$more): App
+    private static function app(Module ...$more): App
     {
         return new App(
             new DatabaseModule(),
@@ -180,18 +206,20 @@ final class UploadsTest extends TestCase
         );
     }
 
-    private function environment(): Environment
+    /** @param array<string, null|string> $changed */
+    private function environment(array $changed = []): Environment
     {
         $driver = Driver::PostgreSql;
 
-        return new Environment([
+        return new Environment(array_filter([
             'DATABASE_DSN' => "{$driver->setting()};options=--search_path=test" . (int) getenv('TEST_TOKEN'),
             'DATABASE_USER' => $driver->setting('_USER'),
             'DATABASE_PASSWORD' => $driver->setting('_PASSWORD'),
             'SYNC_SECRET' => '0123456789abcdef',
             'UPLOADS_FOLDER' => $this->folder,
             'CORS_ORIGINS' => 'https://shop.example',
-        ]);
+            ...$changed,
+        ], is_string(...)));
     }
 
     private function front(App $app, string $user): Front

@@ -28,9 +28,8 @@ final readonly class UploadsModule implements Module
     #[Override]
     public function define(Definition $module): void
     {
-        $module->settings(UploadSettings::class);
         $module->offer(Records::class, DatabaseRecords::class);
-        $module->offer(Bytes::class, static fn(UploadSettings $settings): Bytes => new Disk($settings->folder));
+        $module->offer(Bytes::class, static fn(UploadSettings $settings): Bytes => new Disk($settings->folder), UploadSettings::class);
         $module->offer(Owners::class, AccountOwners::class);
         $module->offer(Files::class, AccountFiles::class);
         $module->bind(Uploads::class, ['limits' => $this->limits]);

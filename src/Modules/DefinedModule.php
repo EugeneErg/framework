@@ -28,7 +28,7 @@ final class DefinedModule implements Definition
     /** @var list<array{class-string, array<array-key, mixed>|object|string}> */
     private array $bound = [];
 
-    /** @var array<string, array{class-string, array<array-key, mixed>|object|string}> */
+    /** @var array<string, array{class-string, array<array-key, mixed>|object|string, array<class-string>}> */
     private array $offered = [];
 
     /** @var array<string, class-string> */
@@ -84,9 +84,9 @@ final class DefinedModule implements Definition
     }
 
     #[Override]
-    public function offer(string $class, array|object|string $service): void
+    public function offer(string $class, array|object|string $service, string ...$settings): void
     {
-        $this->offered[ClassKey::of($class)] = [$class, $service];
+        $this->offered[ClassKey::of($class)] = [$class, $service, $settings];
     }
 
     #[Override]
@@ -217,7 +217,7 @@ final class DefinedModule implements Definition
         return $this->bound;
     }
 
-    /** @return array<string, array{class-string, array<array-key, mixed>|object|string}> by the keys of the names */
+    /** @return array<string, array{class-string, array<array-key, mixed>|object|string, array<class-string>}> the service, how it is made, and its settings, by the keys of the names */
     public function offers(): array
     {
         return $this->offered;
