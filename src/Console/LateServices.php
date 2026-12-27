@@ -14,9 +14,9 @@ use EugeneErg\Jobs\Contracts\Store;
 use EugeneErg\Jobs\JobMethods;
 use EugeneErg\Jobs\Worker;
 use EugeneErg\Migrations\Migrator;
-use EugeneErg\PreparerPdo\Connection;
 use Override;
 use Psr\Clock\ClockInterface;
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -59,10 +59,9 @@ final readonly class LateServices implements ContainerInterface
         return new Work(new Worker($methods, $services->get(Store::class), $services->get(Serializer::class), $services, $services->get(ClockInterface::class), $services->get(LoggerInterface::class)), $methods);
     }
 
+    /** @throws ContainerExceptionInterface when the services were not checked */
     private function migrator(): Migrator
     {
-        $services = $this->app->start($this->environment);
-
-        return new Migrator($services->get(Connection::class), $services->get(ClockInterface::class), array_map($services->get(...), $this->map->migrations));
+        return $this->map->migrator($this->app->start($this->environment));
     }
 }

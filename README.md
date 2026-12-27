@@ -84,6 +84,7 @@ A class or an interface of a library that a module shares may be taken without `
 | `SignIn\SignInModule` | the storage of [auths](https://github.com/EugeneErg/auths) and [sessions](https://github.com/EugeneErg/sessions) in that database, their tables as migrations; the accesses `SignedIn` and `SignedInByCookie` for routes; who asks, for sync; the command `sign-in:forget` | |
 | `SignInByCode\SignInByCodeModule` | [signing in](#signing-in) by a code sent to an email, a phone or by a messenger, on top of `SignInModule`: the routes `/sign-in/code`, `/sign-in` and `/sign-out` | `CODE_SECRET`, `CODES_BY`, `MAIL_FROM` |
 | `Uploads\UploadsModule` | takes [files](#files) by pieces at `/files`; what files there are is in that database, their table as a migration; the command `uploads:forget` | `UPLOADS_FOLDER` |
+| `Health\HealthModule` | [whether the site works](#health): the address `/health` and the command `health` | |
 
 They only join the libraries, so there is almost nothing to configure in them. Not all of one suits you?
 
@@ -239,7 +240,7 @@ require __DIR__ . '/../vendor/autoload.php';
 
 **`sync()`** names the classes with the attributes of [sync](https://github.com/EugeneErg/sync). They are answered under `/sync/`, whatever module they are of.
 
-**`route()`** is for what does not go through sync: a webhook, a file, the check of health. The last argument says who may open the address and cannot be left out; `new ForEveryone()` says aloud that all may. See [router](https://github.com/EugeneErg/router).
+**`route()`** is for what does not go through sync: a webhook, a file, a page. The last argument says who may open the address and cannot be left out; `new ForEveryone()` says aloud that all may. See [router](https://github.com/EugeneErg/router).
 
 **`routes()`** takes many of them with one access. Who may open an address divides them better than anything else, so give each kind a file:
 
@@ -482,6 +483,43 @@ $this->jobs->add(new TranslateEntry($entry->id, 'en'), key: "{$entry->id}:en");
 **`migrations()`** names the changes of the database, [as that library has them](https://github.com/EugeneErg/migrations), in the order they are to be done. All of them stay in the list, the old ones too. The migrations of a module go after those of the modules it uses, for its tables may refer to theirs; so the order of the modules in `new App(...)` does not matter.
 
 They are services: what a migration needs goes to its constructor. They are done over the `Connection` of `DatabaseModule`, or of the module you have instead. The commands `migrate…` are in the console when at least one module has a migration.
+
+## Health
+
+`HealthModule` answers the service that watches the site: `GET /health` is 200 while it works and 503 while it does not. Anybody may open it, so it says no word more. What is wrong is in the log, and here:
+
+```
+$ php console health
+App\Shop\Post: The post is closed.
+```
+
+It exits with 1 then. What is asked:
+
+- **The database** answers, and all the migrations are done.
+- **The jobs** do not wait: one that could be taken more than ten minutes ago means that `jobs:work` does not run, or cannot keep up. `new JobsModule(lateAfter: 60)` says otherwise. The jobs that this version of the code does not know do not count.
+- **The files** can be written, read and removed.
+
+Jobs that have failed for good do not make the site ill: the console tells of them, and exits with 0.
+
+**`health()`** names a check of your own:
+
+```php
+$module->health(PostWorks::class);
+
+final readonly class PostWorks implements HealthCheck
+{
+    public function __construct(private Post $post) {}
+
+    public function check(): ?string
+    {
+        $this->post->ping(); // any exception means that the site does not work
+
+        return $this->post->balance() > 100 ? null : 'The money for letters is running out.'; // it works, but look at it
+    }
+}
+```
+
+Name only that without which the site is of no use: a server that answers 503 may be taken out of work. A store of jobs of your own is asked too, when it implements `Jobs\Queue`.
 
 ## The check
 

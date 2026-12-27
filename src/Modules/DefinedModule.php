@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EugeneErg\Framework\Modules;
 
 use EugeneErg\Framework\Definition;
+use EugeneErg\Framework\HealthCheck;
 use EugeneErg\Framework\Module;
 use EugeneErg\Migrations\Migration;
 use EugeneErg\Router\Access;
@@ -45,6 +46,9 @@ final class DefinedModule implements Definition
 
     /** @var array<string, class-string<SignalSender>> */
     private array $channels = [];
+
+    /** @var array<string, class-string<HealthCheck>> */
+    private array $checks = [];
 
     /** @var list<array{string, string, class-string<RequestHandlerInterface>, Access|class-string<Access>}> */
     private array $routes = [];
@@ -148,6 +152,14 @@ final class DefinedModule implements Definition
     }
 
     #[Override]
+    public function health(string ...$checks): void
+    {
+        foreach ($checks as $class) {
+            $this->checks[ClassKey::of($class)] = $class;
+        }
+    }
+
+    #[Override]
     public function command(string ...$commands): void
     {
         foreach ($commands as $class) {
@@ -161,6 +173,12 @@ final class DefinedModule implements Definition
         foreach ($migrations as $class) {
             $this->migrations[ClassKey::of($class)] = $class;
         }
+    }
+
+    /** @return array<string, class-string<HealthCheck>> */
+    public function checks(): array
+    {
+        return $this->checks;
     }
 
     /** @return array<string, class-string> */

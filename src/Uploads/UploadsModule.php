@@ -40,6 +40,7 @@ final readonly class UploadsModule implements Module
         $module->bind(SmallerCopies::class, []);
         $module->share(Uploads::class, SmallerCopies::class);
         $module->migrations(CreateUploadTable::class);
+        $module->health(UploadsHealth::class);
         $module->command(ForgetUploads::class);
 
         foreach (['POST', 'OPTIONS'] as $method) {
