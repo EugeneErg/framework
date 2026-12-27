@@ -59,36 +59,15 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
         $this->limits->demandNoTransaction();
         $challenges = $this->tables->challenges;
         $attempts = $challenges->getInteger('attempts');
-        $isCounted = $this->connection->execute((new Rows())
+        $values = $this->connection->fetchOne((new Rows())
             ->from($challenges)
             ->where($challenges->id->equals($id->value)->and(
                 $challenges->getBoolean('is_consumed')->equals(false),
                 $challenges->getDateTime('expires_at')->greater($now),
                 $attempts->less($maxAttempts),
             ))
-            ->update($challenges, ['attempts' => $attempts->plus(1)])) === 1;
-
-        return $isCounted ? $this->find($id) : null;
-    }
-
-    #[Override]
-    public function consume(ChallengeId $id, DateTimeImmutable $now): bool
-    {
-        $challenges = $this->tables->challenges;
-
-        return $this->connection->execute((new Rows())
-            ->from($challenges)
-            ->where($challenges->id->equals($id->value)->and($challenges->getBoolean('is_consumed')->equals(false)))
-            ->update($challenges, ['is_consumed' => true])) === 1;
-    }
-
-    private function find(ChallengeId $id): ?Challenge
-    {
-        $challenges = $this->tables->challenges;
-        $values = $this->connection->fetchOne((new Rows())
-            ->from($challenges)
-            ->where($challenges->id->equals($id->value))
-            ->select($challenges->all()));
+            ->update($challenges, ['attempts' => $attempts->plus(1)])
+            ->returning($challenges->all()));
 
         if ($values === null) {
             return null;
@@ -107,5 +86,16 @@ final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
             $row->moment('created_at'),
             $row->moment('expires_at'),
         );
+    }
+
+    #[Override]
+    public function consume(ChallengeId $id, DateTimeImmutable $now): bool
+    {
+        $challenges = $this->tables->challenges;
+
+        return $this->connection->execute((new Rows())
+            ->from($challenges)
+            ->where($challenges->id->equals($id->value)->and($challenges->getBoolean('is_consumed')->equals(false)))
+            ->update($challenges, ['is_consumed' => true])) === 1;
     }
 }
