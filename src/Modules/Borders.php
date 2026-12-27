@@ -6,6 +6,9 @@ namespace EugeneErg\Framework\Modules;
 
 use Closure;
 use EugeneErg\AssertContainer\Problem;
+use EugeneErg\Sync\Attributes\Needs;
+use ReflectionClass;
+use ReflectionMethod;
 
 /**
  * Tells where a module takes from another what that one does not share, or does not say that it uses it.
@@ -43,6 +46,13 @@ final readonly class Borders
 
             foreach ($module->syncs() as $class) {
                 $problems = [...$problems, ...$this->crossing($module, $class, "It gives sync {$class}")];
+
+                foreach (class_exists($class) ? (new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) : [] as $method) {
+                    foreach ($method->getAttributes(Needs::class) as $attribute) {
+                        $right = $attribute->newInstance()->right;
+                        $problems = [...$problems, ...$this->crossing($module, $right, "Its {$class}::{$method->name}() needs {$right}")];
+                    }
+                }
             }
 
             foreach ($module->works() as $class) {
@@ -62,11 +72,11 @@ final readonly class Borders
             }
 
             foreach ($module->addresses() as [$method, $path, $handler, $access]) {
-                $problems = [
-                    ...$problems,
-                    ...$this->crossing($module, $handler, "Its {$method} {$path} is answered by {$handler}"),
-                    ...(\is_string($access) ? $this->crossing($module, $access, "Its {$method} {$path} is open by {$access}") : []),
-                ];
+                $problems = [...$problems, ...$this->crossing($module, $handler, "Its {$method} {$path} is answered by {$handler}")];
+
+                foreach (Asked::access($access) as $class) {
+                    $problems = [...$problems, ...$this->crossing($module, $class, "Its {$method} {$path} is open by {$class}")];
+                }
             }
         }
 

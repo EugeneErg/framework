@@ -197,6 +197,35 @@ How a code is sent, what the pages look like and who may register is up to you. 
 
 The time comes from `Psr\Clock\ClockInterface`: the clock of the server in UTC, until a module binds and shares another.
 
+### Rights
+
+What only some of the users may do is a `Right`, one class for sync and for the routes:
+
+```php
+final readonly class Moderator implements Right
+{
+    public function __construct(private Staff $staff) {}
+
+    public function has(Account $account): bool
+    {
+        return $this->staff->isModerator($account->id);
+    }
+}
+```
+
+```php
+#[Command('hideReview'), Needs(Moderator::class)]                                // in sync
+$module->route('GET', '/reports', Reports::class, new Having(Moderator::class)); // a route
+```
+
+- **It is asked for at every request**, so a right taken away does not work at once.
+- **Who has not signed in** gets 401 from such a route, and who has no right 403. The handler gets the `Session`, as with `SignedIn`; `new Having(Moderator::class, by: SignedInByCookie::class)` looks for it in the cookie.
+- **A read of sync is closed to a guest** until its method says `#[ForGuests]`: [who may](https://github.com/EugeneErg/sync#who-may).
+- **[The check](#the-check) tells** a right that cannot be made, and one of another module that is not shared.
+- **Whether a record is his is not a right**: take his records only, by the query.
+
+There is no table of roles: where they are kept is up to you.
+
 ## HTTP
 
 ```php
