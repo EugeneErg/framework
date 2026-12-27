@@ -23,7 +23,7 @@ use Override;
 use Random\Randomizer;
 
 /** The jobs in the database of the project: what is added in a transaction is there only if the transaction is. */
-final readonly class DatabaseStore implements Store
+final readonly class DatabaseStore implements Queue, Store
 {
     /** A deadlock with others is no reason to fail. */
     private const int ATTEMPTS = 5;
@@ -123,6 +123,20 @@ final readonly class DatabaseStore implements Store
     public function forget(string $id): bool
     {
         return $this->changes((new Rows())->from($this->tables->jobs)->where($this->failedOne($id))->delete($this->tables->jobs));
+    }
+
+    #[Override]
+    public function waitsSince(array $names): ?DateTimeImmutable
+    {
+        $jobs = $this->tables->jobs;
+        // @infection-ignore-all of more rows only the first one is taken all the same
+        $first = $this->connection->fetchOne((new Rows(limit: 1))
+            ->from($jobs)
+            ->where($jobs->name->in(...$names)->and($jobs->failed_at->isNull()))
+            ->orderBy($jobs->at)
+            ->select(['at' => $jobs->at]));
+
+        return $first === null ? null : (new Row($first))->moment('at'); // of a taken one it is the end of its time
     }
 
     /** @param array<string, positive-int> $seconds */

@@ -7,6 +7,7 @@ namespace EugeneErg\Framework\Modules;
 use EugeneErg\AssertConsole\Console;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Console\Entry;
+use EugeneErg\Framework\HealthCheck;
 use EugeneErg\Framework\SignIn\Having;
 use EugeneErg\Jobs\Contracts\Store;
 use EugeneErg\Jobs\InvalidJobs;
@@ -125,6 +126,14 @@ final readonly class Asked
 
             if (class_exists($class) && !is_a($class, SignalSender::class, true)) {
                 $problems[] = new Problem($class, 'It is given to the signals, but is no ' . SignalSender::class . '.');
+            }
+        }
+
+        foreach ($map->checks as $class) {
+            $classes[] = $class;
+
+            if (class_exists($class) && !is_a($class, HealthCheck::class, true)) {
+                $problems[] = new Problem($class, 'It is given to health, but is no ' . HealthCheck::class . '.');
             }
         }
 

@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  *     $module->sync(Categories::class);
  *     $module->jobs(Mail::class);
  *     $module->routes(SignedIn::class, new UserRoutes());
- *     $module->route('GET', '/health', Health::class, new ForEveryone());
+ *     $module->route('GET', '/rates', ShowRates::class, new ForEveryone());
  */
 interface Definition
 {
@@ -68,7 +68,7 @@ interface Definition
     public function signals(string ...$channels): void;
 
     /**
-     * An address of its own, for what does not go through sync: a webhook, a file, the check of health.
+     * An address of its own, for what does not go through sync: a webhook, a file, a page.
      *
      * @param string                                $path    "/files/{name}"
      * @param class-string<RequestHandlerInterface> $handler
@@ -82,6 +82,14 @@ interface Definition
      * @param Access|class-string<Access> $access who may open them, all of them
      */
     public function routes(Access|string $access, RouteGroup $group): void;
+
+    /**
+     * What tells whether the module works now: its database, a service of others. Those who watch the site ask it by
+     * HealthModule.
+     *
+     * @param class-string<HealthCheck> ...$checks
+     */
+    public function health(string ...$checks): void;
 
     /** @param class-string ...$commands of the console, with #[Command] of assert-console */
     public function command(string ...$commands): void;

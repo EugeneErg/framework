@@ -29,5 +29,6 @@ final readonly class DatabaseModule implements Module
             mapper: $rows,
         ));
         $module->share(Connection::class);
+        $module->health(DatabaseHealth::class);
     }
 }

@@ -17,6 +17,7 @@ use EugeneErg\Framework\Modules\Addresses;
 use EugeneErg\Framework\Modules\Asked;
 use EugeneErg\Framework\Modules\Borders;
 use EugeneErg\Framework\Modules\ClassKey;
+use EugeneErg\Framework\Modules\HealthChecks;
 use EugeneErg\Framework\Modules\ModuleMap;
 use EugeneErg\Framework\Http\Site;
 use Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
@@ -133,7 +134,11 @@ final readonly class App
             $given[$class] = $environment->data($class); // @phpstan-ignore missingType.checkedException (they are checked above)
         }
 
-        return new Container($given);
+        $checks = $given[HealthChecks::class] = new HealthChecks($this->map);
+        $services = new Container($given);
+        $checks->takeFrom($services);
+
+        return $services;
     }
 
     /** @return list<Problem> without an environment, only of the classes themselves */

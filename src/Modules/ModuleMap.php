@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace EugeneErg\Framework\Modules;
 
+use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertContainer\Instance;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\Framework\Http\SyncSettings;
+use EugeneErg\Framework\HealthCheck;
 use EugeneErg\Framework\Module;
 use EugeneErg\Framework\SystemClock;
 use EugeneErg\Jobs\Contracts\Serializer;
@@ -14,6 +16,9 @@ use EugeneErg\Jobs\Contracts\Store;
 use EugeneErg\Jobs\JobMethods;
 use EugeneErg\Jobs\SimpleSerializer;
 use EugeneErg\Migrations\Migration;
+use EugeneErg\Migrations\Migrator;
+use EugeneErg\PreparerPdo\Connection;
+use Psr\Container\ContainerExceptionInterface;
 use EugeneErg\Framework\ErrorLog;
 use EugeneErg\Framework\Signals\Channels;
 use EugeneErg\Sync\Contracts\Journal;
@@ -56,6 +61,9 @@ final readonly class ModuleMap
     /** @var array<string, class-string<SignalSender>> by what the signals go, by the keys of the names */
     public array $channels;
 
+    /** @var array<string, class-string<HealthCheck>> by the keys of the names */
+    public array $checks;
+
     /** @var array<string, class-string> of the console, by the keys of the names */
     public array $commands;
 
@@ -68,7 +76,7 @@ final readonly class ModuleMap
     /** @param array<Module> $modules */
     public function __construct(array $modules)
     {
-        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $jobs = $channels = $commands = [];
+        $defined = $makers = $given = $settings = $problems = $namespaces = $syncs = $jobs = $channels = $checks = $commands = [];
 
         foreach ($modules as $module) {
             $definition = DefinedModule::of($module);
@@ -91,6 +99,7 @@ final readonly class ModuleMap
             $syncs += $definition->syncs();
             $jobs += $definition->works();
             $channels += $definition->channels();
+            $checks += $definition->checks();
             $commands += $definition->commands();
 
             foreach ($definition->settingsClasses() as $class) {
@@ -172,6 +181,7 @@ final readonly class ModuleMap
             $given[LoggerInterface::class] = ErrorLog::class;
         }
 
+        $given[HealthChecks::class] = new HealthChecks($this); // the application gives another, with the services
         $this->modules = $defined;
         $this->makers = $makers;
         $this->given = $given;
@@ -179,9 +189,16 @@ final readonly class ModuleMap
         $this->syncs = array_values($syncs);
         $this->jobs = $jobs;
         $this->channels = $channels;
+        $this->checks = $checks;
         $this->commands = $commands;
         $this->migrations = $this->changes();
         $this->problems = [...$problems, ...$this->absent()];
+    }
+
+    /** @throws ContainerExceptionInterface when the services were not checked */
+    public function migrator(Container $services): Migrator
+    {
+        return new Migrator($services->get(Connection::class), $services->get(ClockInterface::class), array_map($services->get(...), $this->migrations));
     }
 
     /** @return array<string, DefinedModule> */
