@@ -298,6 +298,32 @@ Your clients expect another format? In a module of yours say `uses(WebModule::cl
 
 The log is `LoggerInterface`. Until a module binds it, that is the log of PHP: the exceptions are written with their messages and places, and without the traces, for those hold the arguments.
 
+### The number of a request
+
+Every answer has a header `X-Request-Id`, and every line that was told to the log meanwhile has the same number:
+
+```
+[error] It is broken. {"request":"a8d17dae77eedc2efff1d66f9baf2d44"}
+```
+
+Show it with an error, and a user who sends it to you has named the line. When the web server gives a number in the same header, that one is taken: `fastcgi_param HTTP_X_REQUEST_ID $request_id;` makes one number for the log of nginx too.
+
+A logger of your own gets the number from `NumberedLog`:
+
+```php
+$module->bind(LoggerInterface::class, static fn(RequestNumber $number): LoggerInterface => new NumberedLog(new Logger('shop'), $number));
+```
+
+### Slow requests
+
+A request that took longer than a second is told to the log as a warning, one to sync with the names of what it asked for:
+
+```
+[warning] slow: POST /sync/read (books, cart) took 2.31 s {"request":"…"}
+```
+
+`new WebModule(slowAfter: 0.3)` says otherwise.
+
 ### A front on another domain
 
 A page of `https://shop.example` cannot read the answers of `https://api.example`, until the application says that it may:
