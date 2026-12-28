@@ -38,11 +38,14 @@ final readonly class DatabaseAuthorizations implements AuthorizationRepositoryIn
     public function take(string $stateHash, DateTimeImmutable $now): ?Authorization
     {
         $authorizations = $this->tables->authorizations;
-        $isAsked = $authorizations->state_hash->equals($stateHash)->and($authorizations->getDateTime('expires_at')->greater($now));
-        $values = $this->connection->fetchOne((new Rows())->from($authorizations)->where($isAsked)->select($authorizations->all()));
+        // of many only one removes it, and only that one gets it
+        $values = $this->connection->fetchOne((new Rows())
+            ->from($authorizations)
+            ->where($authorizations->state_hash->equals($stateHash)->and($authorizations->getDateTime('expires_at')->greater($now)))
+            ->delete($authorizations)
+            ->returning($authorizations->all()));
 
-        // it never changes, so what is read is what is removed; of many only one removes it
-        if ($values === null || $this->connection->execute((new Rows())->from($authorizations)->where($isAsked)->delete($authorizations)) !== 1) {
+        if ($values === null) {
             return null;
         }
 
