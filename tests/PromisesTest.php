@@ -10,6 +10,12 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionParameter;
+use ReflectionProperty;
+use ReflectionType;
+use ReflectionUnionType;
 use SplFileInfo;
 
 /**
@@ -22,6 +28,7 @@ final class PromisesTest extends TestCase
 {
     private const array PROMISED = [
         'App',
+        'Commands',
         'Cors\CorsModule',
         'Database\DatabaseModule',
         'Definition',
@@ -72,5 +79,35 @@ final class PromisesTest extends TestCase
 
         sort($promised);
         self::assertSame(self::PROMISED, $promised);
+    }
+
+    public function testTheyGiveAndTakeOnlyWhatIsPromised(): void
+    {
+        $wrong = [];
+
+        foreach (self::PROMISED as $name) {
+            /** @var class-string $class */
+            $class = "EugeneErg\\Framework\\{$name}";
+            $of = new ReflectionClass($class);
+            $types = array_map(static fn(ReflectionProperty $property): ?ReflectionType => $property->getType(), $of->getProperties(ReflectionProperty::IS_PUBLIC));
+
+            foreach ($of->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+                if (!str_contains((string) $method->getDocComment(), '@internal')) {
+                    $types = [...$types, $method->getReturnType(), ...array_map(static fn(ReflectionParameter $parameter): ?ReflectionType => $parameter->getType(), $method->getParameters())];
+                }
+            }
+
+            foreach ($types as $type) {
+                foreach ($type instanceof ReflectionUnionType ? $type->getTypes() : [$type] as $one) {
+                    $told = $one instanceof ReflectionNamedType ? $one->getName() : '';
+
+                    if ((class_exists($told) || interface_exists($told)) && str_contains((string) (new ReflectionClass($told))->getDocComment(), '@internal')) {
+                        $wrong[] = "{$name}: {$told}";
+                    }
+                }
+            }
+        }
+
+        self::assertSame([], $wrong);
     }
 }

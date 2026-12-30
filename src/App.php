@@ -9,7 +9,7 @@ use EugeneErg\AssertConsole\StandardOutput;
 use EugeneErg\AssertContainer\Container;
 use EugeneErg\AssertContainer\Problem;
 use EugeneErg\AssertEnv\Environment;
-use EugeneErg\Framework\Console\Entry as Commands;
+use EugeneErg\Framework\Console\Entry as Console;
 use EugeneErg\Framework\Http\Around;
 use EugeneErg\Framework\Cors\Cors;
 use EugeneErg\Framework\Http\Entry;
@@ -87,7 +87,7 @@ final readonly class App
      */
     public function console(Environment $environment, Output $output = new StandardOutput()): Commands
     {
-        return new Commands($this, $this->map, $environment, $output);
+        return new Console($this, $this->map, $environment, $output);
     }
 
     /**

@@ -8,20 +8,21 @@ use EugeneErg\AssertConsole\Console;
 use EugeneErg\AssertConsole\Output;
 use EugeneErg\AssertEnv\Environment;
 use EugeneErg\Framework\App;
+use EugeneErg\Framework\Commands;
 use EugeneErg\Framework\Jobs\ForgetJobs;
 use EugeneErg\Framework\Jobs\RetryJobs;
 use EugeneErg\Framework\Jobs\ShowFailed;
 use EugeneErg\Framework\Jobs\Work;
 use EugeneErg\Framework\Modules\ModuleMap;
 use EugeneErg\Framework\WrongApplication;
-use Psr\Container\ContainerExceptionInterface;
+use Override;
 
 /**
  * Where a command comes in.
  *
  * @internal
  */
-final readonly class Entry
+final readonly class Entry implements Commands
 {
     /** The command was not done. */
     public const int FAILED = 1;
@@ -29,13 +30,7 @@ final readonly class Entry
     /** @internal by {@see App::console()} */
     public function __construct(private App $app, private ModuleMap $map, private Environment $environment, private Output $output) {}
 
-    /**
-     * @param list<string> $words as $argv has them
-     *
-     * @return int the exit code
-     *
-     * @throws ContainerExceptionInterface when the services were not checked
-     */
+    #[Override]
     public function run(array $words): int
     {
         $services = new LateServices($this->app, $this->map, $this->environment);
