@@ -580,7 +580,7 @@ The values of the settings are checked by `check(new Environment(...))`, and at 
 
 From 1.0 only a major version changes this; until then a minor one may, and its description says so:
 
-- **The classes** without `@internal`, their public methods and the names of the parameters. PHPStan tells when you take one that is `@internal`. `Definition` is for calling only: it gets new methods in any version, so do not implement it.
+- **The classes** without `@internal`, their public methods and the names of the parameters. PHPStan tells when you take one that is `@internal`, if you switch `featureToggles: internalTag: true` on. `Definition` is for calling only: it gets new methods in any version, so do not implement it.
 - **The ready modules**: the parameters of their constructors, the contracts they share, and those that give way to a binding of yours.
 - **The variables of the environment**, their names and meaning.
 - **The commands of the console**, their names, options and exit codes. Their words are for people and may change.
