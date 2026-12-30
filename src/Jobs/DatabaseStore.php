@@ -22,8 +22,12 @@ use EugeneErg\PreparerPdo\Connection;
 use Override;
 use Random\Randomizer;
 
-/** The jobs in the database of the project: what is added in a transaction is there only if the transaction is. */
-final readonly class DatabaseStore implements Queue, Store
+/**
+ * The jobs in the database of the project: what is added in a transaction is there only if the transaction is.
+ *
+ * @internal
+ */
+final readonly class DatabaseStore implements Store, Waiting
 {
     /** A deadlock with others is no reason to fail. */
     private const int ATTEMPTS = 5;

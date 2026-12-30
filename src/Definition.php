@@ -11,7 +11,7 @@ use EugeneErg\Sync\Contracts\SignalSender;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * What a module tells about itself:
+ * What a module tells about itself. The framework gives it, and you only call it: new methods come in any version.
  *
  *     $module->uses(SharedModule::class);
  *     $module->settings(CatalogSettings::class);
@@ -92,7 +92,7 @@ interface Definition
     public function health(string ...$checks): void;
 
     /** @param class-string ...$commands of the console, with #[Command] of assert-console */
-    public function command(string ...$commands): void;
+    public function commands(string ...$commands): void;
 
     /**
      * The changes of the database, in the order they are to be done. Those of the modules this one uses are done before.

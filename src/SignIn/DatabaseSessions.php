@@ -13,6 +13,7 @@ use EugeneErg\Sessions\Session;
 use EugeneErg\Sessions\SessionRepository;
 use Override;
 
+/** @internal */
 final readonly class DatabaseSessions implements SessionRepository
 {
     public function __construct(private Connection $connection, private SessionTable $table) {}

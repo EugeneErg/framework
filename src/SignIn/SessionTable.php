@@ -10,7 +10,11 @@ use EugeneErg\Preparer\Ddl\DdlStatement;
 use EugeneErg\Preparer\Schema\Column;
 use EugeneErg\Preparer\Source\Table;
 
-/** Where the sessions are kept: only the hashes of their tokens. */
+/**
+ * Where the sessions are kept: only the hashes of their tokens.
+ *
+ * @internal
+ */
 final readonly class SessionTable
 {
     public Table $sessions;

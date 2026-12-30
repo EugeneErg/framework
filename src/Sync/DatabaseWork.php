@@ -10,7 +10,11 @@ use EugeneErg\Preparer\Enum\IsolationLevel;
 use EugeneErg\Sync\Contracts\UnitOfWork;
 use Override;
 
-/** Keeps the promises of a unit of work by the transactions of the database. */
+/**
+ * Keeps the promises of a unit of work by the transactions of the database.
+ *
+ * @internal
+ */
 final readonly class DatabaseWork implements UnitOfWork
 {
     /** @param positive-int $attempts how many times a work is begun before its conflict with others becomes a failure */

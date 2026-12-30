@@ -10,7 +10,11 @@ use EugeneErg\Preparer\Ddl\DdlStatement;
 use EugeneErg\Preparer\Schema\Column;
 use EugeneErg\Preparer\Source\Table;
 
-/** The tables where the journal and the marks are kept. The keys are of a limited length: MySQL makes no key of a text without one. */
+/**
+ * The tables where the journal and the marks are kept. The keys are of a limited length: MySQL makes no key of a text without one.
+ *
+ * @internal
+ */
 final readonly class SyncTables
 {
     /** The commands of the clients: a row without content is a command which is being done. */

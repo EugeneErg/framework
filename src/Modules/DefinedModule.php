@@ -160,7 +160,7 @@ final class DefinedModule implements Definition
     }
 
     #[Override]
-    public function command(string ...$commands): void
+    public function commands(string ...$commands): void
     {
         foreach ($commands as $class) {
             $this->commands[ClassKey::of($class)] = $class;
@@ -182,7 +182,7 @@ final class DefinedModule implements Definition
     }
 
     /** @return array<string, class-string> */
-    public function commands(): array
+    public function commandClasses(): array
     {
         return $this->commands;
     }

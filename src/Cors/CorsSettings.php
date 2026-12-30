@@ -7,7 +7,11 @@ namespace EugeneErg\Framework\Cors;
 use EugeneErg\Assert\Attributes as A;
 use InvalidArgumentException;
 
-/** Whose pages may ask the application, besides those of its own domain. */
+/**
+ * Whose pages may ask the application, besides those of its own domain.
+ *
+ * @internal
+ */
 final readonly class CorsSettings
 {
     /** @var list<string> */

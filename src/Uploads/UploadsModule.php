@@ -41,7 +41,7 @@ final readonly class UploadsModule implements Module
         $module->share(Uploads::class, SmallerCopies::class);
         $module->migrations(CreateUploadTable::class);
         $module->health(UploadsHealth::class);
-        $module->command(ForgetUploads::class);
+        $module->commands(ForgetUploads::class);
 
         foreach (['POST', 'OPTIONS'] as $method) {
             $module->route($method, $this->path, TusHandler::class, new ForEveryone()); // it asks Owners by itself

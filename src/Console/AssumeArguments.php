@@ -7,6 +7,7 @@ namespace EugeneErg\Framework\Console;
 use EugeneErg\AssertConsole\Attributes\Argument;
 use EugeneErg\Assert\Attributes\Count;
 
+/** @internal */
 final readonly class AssumeArguments
 {
     /** @param list<string> $names */

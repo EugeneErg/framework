@@ -102,7 +102,7 @@ final readonly class ModuleMap
             $jobs += $definition->works();
             $channels += $definition->channels();
             $checks += $definition->checks();
-            $commands += $definition->commands();
+            $commands += $definition->commandClasses();
 
             foreach ($definition->settingsClasses() as $class) {
                 $settings[ClassKey::of($class)] = $class;

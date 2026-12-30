@@ -16,6 +16,7 @@ use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Preparer\Type\BooleanType;
 use Override;
 
+/** @internal */
 final readonly class DatabaseIdentities implements IdentityRepositoryInterface
 {
     public function __construct(private Connection $connection, private SignInTables $tables) {}

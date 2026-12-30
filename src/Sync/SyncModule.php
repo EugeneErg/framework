@@ -21,6 +21,6 @@ final readonly class SyncModule implements Module
         $module->offer(Journal::class, DatabaseJournal::class);
         $module->offer(Marks::class, DatabaseMarks::class);
         $module->migrations(CreateSyncTables::class);
-        $module->command(ForgetSync::class);
+        $module->commands(ForgetSync::class);
     }
 }

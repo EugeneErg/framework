@@ -7,7 +7,7 @@ namespace EugeneErg\Framework\Jobs;
 use DateTimeImmutable;
 
 /** A store that can tell how long the jobs wait. One of your own may be it too, and then its health is checked. */
-interface Queue
+interface Waiting
 {
     /**
      * @param list<string> $names the jobs that somebody is to do

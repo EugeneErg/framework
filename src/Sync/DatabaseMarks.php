@@ -16,7 +16,11 @@ use Override;
 use Psr\Clock\ClockInterface;
 use stdClass;
 
-/** What the clients have got already, for as long as it was asked to be kept. */
+/**
+ * What the clients have got already, for as long as it was asked to be kept.
+ *
+ * @internal
+ */
 final readonly class DatabaseMarks implements Marks
 {
     public function __construct(private Connection $connection, private SyncTables $tables, private ClockInterface $clock) {}

@@ -24,7 +24,11 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** Checks the code and starts a session. */
+/**
+ * Checks the code and starts a session.
+ *
+ * @internal
+ */
 final readonly class LetIn implements RequestHandlerInterface
 {
     public const string ACTION = 'sign-in';

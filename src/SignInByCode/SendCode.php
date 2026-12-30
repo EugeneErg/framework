@@ -19,7 +19,11 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** Sends a code. By the answer nobody learns whether the address has a user. */
+/**
+ * Sends a code. By the answer nobody learns whether the address has a user.
+ *
+ * @internal
+ */
 final readonly class SendCode implements RequestHandlerInterface
 {
     public function __construct(private Requests $requests, private Addresses $addresses, private Otp $otp, private ResponseWriter $answers) {}

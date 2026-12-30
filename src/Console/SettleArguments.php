@@ -7,6 +7,7 @@ namespace EugeneErg\Framework\Console;
 use EugeneErg\AssertConsole\Attributes\Argument;
 use EugeneErg\AssertConsole\Attributes\Option;
 
+/** @internal */
 final readonly class SettleArguments
 {
     public function __construct(

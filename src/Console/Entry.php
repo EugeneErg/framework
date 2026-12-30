@@ -16,7 +16,11 @@ use EugeneErg\Framework\Modules\ModuleMap;
 use EugeneErg\Framework\WrongApplication;
 use Psr\Container\ContainerExceptionInterface;
 
-/** Where a command comes in. */
+/**
+ * Where a command comes in.
+ *
+ * @internal
+ */
 final readonly class Entry
 {
     /** The command was not done. */

@@ -15,6 +15,7 @@ use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Source\Rows;
 use Override;
 
+/** @internal */
 final readonly class DatabaseAuthorizations implements AuthorizationRepositoryInterface
 {
     public function __construct(private Connection $connection, private SignInTables $tables) {}

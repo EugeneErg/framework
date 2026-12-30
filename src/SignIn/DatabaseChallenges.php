@@ -17,6 +17,7 @@ use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Source\Rows;
 use Override;
 
+/** @internal */
 final readonly class DatabaseChallenges implements ChallengeRepositoryInterface
 {
     public function __construct(private Connection $connection, private SignInTables $tables, private Limits $limits) {}

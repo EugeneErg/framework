@@ -8,6 +8,7 @@ use EugeneErg\Assert\Attributes as A;
 use EugeneErg\AssertConsole\Attributes\Argument;
 use EugeneErg\AssertConsole\Attributes\Option;
 
+/** @internal */
 final readonly class WorkArguments
 {
     /**

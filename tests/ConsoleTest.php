@@ -112,7 +112,7 @@ final class ConsoleTest extends TestCase
     public function testWrongCommandsAreToldAndCheckStillWorks(): void
     {
         $app = new App(self::shared(), self::catalog(), self::market(static function (Definition $module): void {
-            $module->command(Offers::class, NamesInDatabase::class, Users::class);
+            $module->commands(Offers::class, NamesInDatabase::class, Users::class);
             $module->migrations(Offers::class, CreateUsers::class); // @phpstan-ignore argument.type
         }));
         $offers = 'Offers is given as a command, but has no #[Command(\'name\')].';
@@ -135,8 +135,8 @@ final class ConsoleTest extends TestCase
         self::assertSame(
             ['EugeneErg\AssertConsole\Console: Nowhere: there is no such class.'],
             self::texts((new App(
-                new SharedModule(static fn(Definition $module) => $module->command('Nowhere')), // @phpstan-ignore argument.type
-                self::catalog(static fn(Definition $module) => $module->command()),
+                new SharedModule(static fn(Definition $module) => $module->commands('Nowhere')), // @phpstan-ignore argument.type
+                self::catalog(static fn(Definition $module) => $module->commands()),
             ))->check()->problems),
         );
     }
@@ -145,7 +145,7 @@ final class ConsoleTest extends TestCase
     {
         self::assertSame(
             ['Names: It cannot be built: say which class stands for it. (needed by CountOffers → Offers, as names)'],
-            self::texts((new App(new MarketModule(static fn(Definition $module) => $module->command(CountOffers::class))))->check()->problems),
+            self::texts((new App(new MarketModule(static fn(Definition $module) => $module->commands(CountOffers::class))))->check()->problems),
         );
     }
 
@@ -281,7 +281,7 @@ final class ConsoleTest extends TestCase
     {
         return new MarketModule(static function (Definition $module) use ($more): void {
             $module->uses(CatalogModule::class);
-            $module->command(CountOffers::class);
+            $module->commands(CountOffers::class);
 
             if ($more !== null) {
                 $more($module);

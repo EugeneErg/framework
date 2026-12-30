@@ -10,7 +10,11 @@ use EugeneErg\Migrations\State;
 use Override;
 use RuntimeException;
 
-/** The code is written for the tables that the migrations make. */
+/**
+ * The code is written for the tables that the migrations make.
+ *
+ * @internal
+ */
 final readonly class MigrationsHealth implements HealthCheck
 {
     public function __construct(private Migrator $migrator) {}

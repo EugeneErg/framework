@@ -2,7 +2,7 @@
 
 A PHP framework assembled from independent libraries: explicit modules, the whole wiring checked before the first request, no facades and no global state.
 
-> **Here are the modules, the settings, the check, HTTP, the console, migrations, the storage of sync, the jobs of the background, and signing in.** Nothing is stable before 1.0.
+> **Here are the modules, the settings, the check, HTTP, the console, migrations, the storage of sync, the jobs of the background, and signing in.** [What is promised](#what-is-promised) may change in a minor version until 1.0.
 
 ## Built from
 
@@ -60,7 +60,7 @@ final class CatalogModule implements Module
         $module->sync(Categories::class);                                // data and commands for the front
         $module->route('GET', '/export/{name}', Export::class, OnlyStaff::class);
         $module->signals(ToBrowsers::class);                             // by what the clients are told of a change
-        $module->command(RebuildTree::class);                            // php console categories:rebuild
+        $module->commands(RebuildTree::class);                            // php console categories:rebuild
         $module->migrations(CreateCategories::class, AddDepth::class);   // changes of the database
     }
 }
@@ -545,7 +545,7 @@ final readonly class PostWorks implements HealthCheck
 }
 ```
 
-Name only that without which the site is of no use: a server that answers 503 may be taken out of work. A store of jobs of your own is asked too, when it implements `Jobs\Queue`.
+Name only that without which the site is of no use: a server that answers 503 may be taken out of work. A store of jobs of your own is asked too, when it implements `Jobs\Waiting`.
 
 ## The check
 
@@ -575,6 +575,19 @@ foreach ($report->problems as $problem) {
 The values of the settings are checked by `check(new Environment(...))`, and at every `start()`: the application does not start with a wrong one, and tells all of them at once. A binding repeated and a module that is not there do not let it start either.
 
 **The check sees what constructors and closures take.** A call of a static method or `new` of a class of another module it does not see: that is for a tool that reads code, such as deptrac.
+
+## What is promised
+
+From 1.0 only a major version changes this; until then a minor one may, and its description says so:
+
+- **The classes** without `@internal`, their public methods and the names of the parameters. PHPStan tells when you take one that is `@internal`, if you switch `featureToggles: internalTag: true` on. `Definition` is for calling only: it gets new methods in any version, so do not implement it.
+- **The ready modules**: the parameters of their constructors, the contracts they share, and those that give way to a binding of yours.
+- **The variables of the environment**, their names and meaning.
+- **The commands of the console**, their names, options and exit codes. Their words are for people and may change.
+- **The addresses** and what goes through them: `/sync`, `/files`, `/sign-in`, `/sign-out`, `/health`, the errors, the header `X-Request-Id`.
+- **The data**: a new version brings a migration for the tables it changes, and understands what the old one has written. The columns themselves are not promised: do not read these tables, ask the services.
+
+The texts of the log and of `check` may change in any version.
 
 ## Development
 

@@ -9,7 +9,11 @@ use EugeneErg\Auths\ValueObjects\UserId;
 use Override;
 use Random\RandomException;
 
-/** Everybody is let in, and nothing is known of him but the address. */
+/**
+ * Everybody is let in, and nothing is known of him but the address.
+ *
+ * @internal
+ */
 final readonly class Anybody implements Users
 {
     /** @throws RandomException */
