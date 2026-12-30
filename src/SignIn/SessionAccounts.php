@@ -11,7 +11,11 @@ use EugeneErg\Sync\Contracts\Accounts;
 use Override;
 use Psr\Http\Message\ServerRequestInterface;
 
-/** Tells sync who asks: the owner of the session, or a guest. */
+/**
+ * Tells sync who asks: the owner of the session, or a guest.
+ *
+ * @internal
+ */
 final readonly class SessionAccounts implements Accounts
 {
     public function __construct(private Sessions $sessions, private TokenSource $token) {}

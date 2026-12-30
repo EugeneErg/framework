@@ -8,6 +8,7 @@ use EugeneErg\AssertConsole\Attributes\Argument;
 use EugeneErg\AssertConsole\Attributes\Option;
 use EugeneErg\Assert\Attributes as A;
 
+/** @internal */
 final readonly class SchemaArguments
 {
     /** @param positive-int $days */

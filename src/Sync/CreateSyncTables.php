@@ -10,6 +10,8 @@ use Override;
 /**
  * The tables as they were in the first version. When SyncTables change, this one keeps the old ones, and the change is
  * a migration of its own.
+ *
+ * @internal
  */
 final readonly class CreateSyncTables implements Migration
 {

@@ -7,7 +7,11 @@ namespace EugeneErg\Framework\Database;
 use EugeneErg\AssertEnv\Secret;
 use EugeneErg\Assert\Attributes as A;
 
-/** Where the database is. */
+/**
+ * Where the database is.
+ *
+ * @internal
+ */
 final readonly class DatabaseSettings
 {
     /** @param string $dsn of PDO: "pgsql:host=127.0.0.1;dbname=shop" or "mysql:host=127.0.0.1;dbname=shop;charset=utf8mb4" */

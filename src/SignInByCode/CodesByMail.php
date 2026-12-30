@@ -12,7 +12,11 @@ use Override;
 use RuntimeException;
 use SensitiveParameter;
 
-/** By mail() of PHP. */
+/**
+ * By mail() of PHP.
+ *
+ * @internal
+ */
 final readonly class CodesByMail implements CodeSenderInterface
 {
     public function __construct(private ?string $from) {}

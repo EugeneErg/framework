@@ -10,7 +10,11 @@ use EugeneErg\Preparer\Ddl\DdlStatement;
 use EugeneErg\Preparer\Schema\Column;
 use EugeneErg\Preparer\Source\Table;
 
-/** What files there are. The files themselves are not here. */
+/**
+ * What files there are. The files themselves are not here.
+ *
+ * @internal
+ */
 final readonly class UploadTable
 {
     /**

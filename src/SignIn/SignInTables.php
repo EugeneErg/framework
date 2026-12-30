@@ -10,7 +10,11 @@ use EugeneErg\Preparer\Ddl\DdlStatement;
 use EugeneErg\Preparer\Schema\Column;
 use EugeneErg\Preparer\Source\Table;
 
-/** Where auths keeps the addresses of users and what waits for an answer. No code and no token is there, only their hashes. */
+/**
+ * Where auths keeps the addresses of users and what waits for an answer. No code and no token is there, only their hashes.
+ *
+ * @internal
+ */
 final readonly class SignInTables
 {
     /** Whose an address is. */

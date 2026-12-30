@@ -7,6 +7,7 @@ namespace EugeneErg\Framework\Jobs;
 use EugeneErg\Assert\Attributes as A;
 use EugeneErg\AssertConsole\Attributes\Option;
 
+/** @internal */
 final readonly class FailedArguments
 {
     /** @param positive-int $limit */

@@ -10,7 +10,11 @@ use EugeneErg\Uploads\Contracts\Owners;
 use Override;
 use Psr\Http\Message\ServerRequestInterface;
 
-/** Who asks sync brings the files too, so its commands find them. */
+/**
+ * Who asks sync brings the files too, so its commands find them.
+ *
+ * @internal
+ */
 final readonly class AccountOwners implements Owners
 {
     public function __construct(private Accounts $accounts) {}

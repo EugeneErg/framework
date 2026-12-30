@@ -9,7 +9,11 @@ use EugeneErg\Uploads\Contracts\Bytes;
 use Override;
 use RuntimeException;
 
-/** Writes a small file and removes it: a disk may be full, or belong to another user. */
+/**
+ * Writes a small file and removes it: a disk may be full, or belong to another user.
+ *
+ * @internal
+ */
 final readonly class UploadsHealth implements HealthCheck
 {
     public function __construct(private Bytes $bytes) {}

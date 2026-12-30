@@ -18,7 +18,11 @@ use LogicException;
 use Override;
 use Psr\Clock\ClockInterface;
 
-/** The journal of commands in the database of the project, so that it is kept together with the data. */
+/**
+ * The journal of commands in the database of the project, so that it is kept together with the data.
+ *
+ * @internal
+ */
 final readonly class DatabaseJournal implements Journal
 {
     public function __construct(private Connection $connection, private SyncTables $tables, private ClockInterface $clock) {}

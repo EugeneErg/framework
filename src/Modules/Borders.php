@@ -67,7 +67,7 @@ final readonly class Borders
                 $problems = [...$problems, ...$this->crossing($module, $class, "It gives health {$class}")];
             }
 
-            foreach ($module->commands() as $class) {
+            foreach ($module->commandClasses() as $class) {
                 $problems = [...$problems, ...$this->crossing($module, $class, "It gives the console {$class}")];
             }
 

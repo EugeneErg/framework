@@ -12,6 +12,7 @@ use Override;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
+/** @internal */
 final readonly class CodesToLog implements CodeSenderInterface
 {
     public function __construct(private LoggerInterface $log) {}

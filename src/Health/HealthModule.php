@@ -21,7 +21,7 @@ final readonly class HealthModule implements Module
     #[Override]
     public function define(Definition $module): void
     {
-        $module->command(TellHealth::class);
+        $module->commands(TellHealth::class);
         $module->route('GET', $this->path, ShowHealth::class, new ForEveryone());
     }
 }

@@ -10,7 +10,11 @@ use EugeneErg\Preparer\Ddl\DdlStatement;
 use EugeneErg\Preparer\Schema\Column;
 use EugeneErg\Preparer\Source\Table;
 
-/** The table where the jobs wait. */
+/**
+ * The table where the jobs wait.
+ *
+ * @internal
+ */
 final readonly class JobTables
 {
     /**

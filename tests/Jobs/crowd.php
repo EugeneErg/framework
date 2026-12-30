@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+namespace EugeneErg\Framework\Tests\Jobs;
+
 use EugeneErg\Framework\Jobs\DatabaseStore;
 use EugeneErg\Framework\Jobs\JobTables;
 use EugeneErg\Framework\Tests\Sync\Database;
 use EugeneErg\Framework\Tests\Sync\Driver;
 use EugeneErg\Jobs\NewJob;
+use DateTimeImmutable;
+use LogicException;
 
 // One of a crowd: a giver adds jobs, a worker does them until there are none for a while.
 require __DIR__ . '/../../vendor/autoload.php';

@@ -8,7 +8,11 @@ use EugeneErg\AssertEnv\Secret;
 use EugeneErg\Assert\Attributes as A;
 use InvalidArgumentException;
 
-/** What sync takes from the environment. An application that gives something to sync takes it by itself. */
+/**
+ * What sync takes from the environment. An application that gives something to sync takes it by itself.
+ *
+ * @internal
+ */
 final readonly class SyncSettings
 {
     /** @throws InvalidArgumentException */

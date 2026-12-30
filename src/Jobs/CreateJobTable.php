@@ -10,6 +10,8 @@ use Override;
 /**
  * The table as it was in the first version. When JobTables change, this one keeps the old one, and the change is a
  * migration of its own.
+ *
+ * @internal
  */
 final readonly class CreateJobTable implements Migration
 {

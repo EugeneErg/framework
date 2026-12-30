@@ -8,6 +8,7 @@ use EugeneErg\AssertEnv\Secret;
 use EugeneErg\Assert\Attributes as A;
 use InvalidArgumentException;
 
+/** @internal */
 final readonly class CodeSettings
 {
     /** @throws InvalidArgumentException */

@@ -14,7 +14,11 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** Ends the session it is asked from. */
+/**
+ * Ends the session it is asked from.
+ *
+ * @internal
+ */
 final readonly class LetOut implements RequestHandlerInterface
 {
     public function __construct(private Sessions $sessions, private SessionCookie $cookie, private ResponseFactoryInterface $responses, private bool $isByCookie) {}

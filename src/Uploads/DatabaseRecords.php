@@ -17,7 +17,11 @@ use EugeneErg\Uploads\Upload;
 use EugeneErg\Uploads\Waiting;
 use Override;
 
-/** What files there are, in the database of the project: a file is kept in a transaction only if the transaction is. */
+/**
+ * What files there are, in the database of the project: a file is kept in a transaction only if the transaction is.
+ *
+ * @internal
+ */
 final readonly class DatabaseRecords implements Records
 {
     /** A deadlock with others is no reason to fail. */

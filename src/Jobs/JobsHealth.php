@@ -21,7 +21,7 @@ final readonly class JobsHealth implements HealthCheck
     #[Override]
     public function check(): ?string
     {
-        $since = $this->store instanceof Queue ? $this->store->waitsSince(array_keys($this->methods->in())) : null;
+        $since = $this->store instanceof Waiting ? $this->store->waitsSince(array_keys($this->methods->in())) : null;
 
         if ($since !== null && $since->getTimestamp() < $this->clock->now()->getTimestamp() - $this->lateAfter) {
             throw new RuntimeException("A job waits since {$since->format(DateTimeInterface::ATOM)}: jobs:work does not run, or has too much to do.");

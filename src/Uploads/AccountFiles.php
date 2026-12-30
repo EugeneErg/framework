@@ -8,7 +8,11 @@ use EugeneErg\Sync\Contracts\Files;
 use EugeneErg\Uploads\Uploads;
 use Override;
 
-/** The commands of sync find the files their users have brought, by the names the front has made. */
+/**
+ * The commands of sync find the files their users have brought, by the names the front has made.
+ *
+ * @internal
+ */
 final readonly class AccountFiles implements Files
 {
     public function __construct(private Uploads $uploads) {}
