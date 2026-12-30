@@ -26,8 +26,8 @@ final readonly class Cors implements MiddlewareInterface
 {
     private const array METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-    /** What a page must read to bring a file. */
-    private const array SHOWN = ['Location', 'Tus-Resumable', 'Upload-Offset', 'Upload-Length', 'Upload-Expires'];
+    /** What a page must read to bring a file, and the number of the request, to show it with an error. */
+    private const array SHOWN = ['Location', 'Tus-Resumable', 'Upload-Offset', 'Upload-Length', 'Upload-Expires', 'X-Request-Id'];
 
     private ?CorsMiddleware $middleware;
 

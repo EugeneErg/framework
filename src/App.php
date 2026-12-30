@@ -20,6 +20,7 @@ use EugeneErg\Framework\Modules\ClassKey;
 use EugeneErg\Framework\Modules\HealthChecks;
 use EugeneErg\Framework\Modules\ModuleMap;
 use EugeneErg\Framework\Http\Site;
+use EugeneErg\Framework\Http\Watch;
 use Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -64,7 +65,7 @@ final readonly class App
         $services = $this->services($environment, $addresses->problems);
         $entry = new Entry($services, $addresses->routes, $this->map->syncs);
 
-        return isset($this->map->given[Cors::class]) ? new Around($services->get(Cors::class), $entry) : $entry;
+        return new Watch(isset($this->map->given[Cors::class]) ? new Around($services->get(Cors::class), $entry) : $entry, $services);
     }
 
     /**

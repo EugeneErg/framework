@@ -205,7 +205,7 @@ final class UploadsTest extends TestCase
         self::assertStringContainsString('Upload-Offset', $asked->getHeaderLine('Access-Control-Allow-Headers'));
 
         $answer = $this->ask($app, 'POST', '/files', ['Origin' => 'https://shop.example', 'User' => '']);
-        self::assertSame('Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires', $answer->getHeaderLine('Access-Control-Expose-Headers'));
+        self::assertSame('Location, Tus-Resumable, Upload-Offset, Upload-Length, Upload-Expires, X-Request-Id', $answer->getHeaderLine('Access-Control-Expose-Headers'));
     }
 
     private static function app(Module ...$more): App

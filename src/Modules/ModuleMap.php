@@ -20,6 +20,8 @@ use EugeneErg\Migrations\Migrator;
 use EugeneErg\PreparerPdo\Connection;
 use Psr\Container\ContainerExceptionInterface;
 use EugeneErg\Framework\ErrorLog;
+use EugeneErg\Framework\NumberedLog;
+use EugeneErg\Framework\RequestNumber;
 use EugeneErg\Framework\Signals\Channels;
 use EugeneErg\Sync\Contracts\Journal;
 use EugeneErg\Sync\Contracts\SignalSender;
@@ -178,7 +180,7 @@ final readonly class ModuleMap
         }
 
         if (!isset($makers[ClassKey::of(LoggerInterface::class)])) {
-            $given[LoggerInterface::class] = ErrorLog::class;
+            $given[LoggerInterface::class] = static fn(RequestNumber $number): LoggerInterface => new NumberedLog(new ErrorLog(), $number);
         }
 
         $given[HealthChecks::class] = new HealthChecks($this); // the application gives another, with the services

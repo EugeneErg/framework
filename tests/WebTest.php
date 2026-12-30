@@ -89,7 +89,7 @@ final class WebTest extends TestCase
         $answer = self::app()->http(new Environment([]))->handle(self::pay(13));
 
         self::assertSame([500, '{"title":"Internal Server Error","status":500,"type":"about:blank"}'], [$answer->getStatusCode(), (string) $answer->getBody()]);
-        self::assertMatchesRegularExpression('/\[error] It is broken\.\n  DomainException: It is broken\. at \S+Till\.php:\d+\n  DomainException: No paper\. at \S+Till\.php:\d+\n$/', $this->told());
+        self::assertMatchesRegularExpression('/\[error] It is broken\. {"request":"' . $answer->getHeaderLine('X-Request-Id') . '"}\n  DomainException: It is broken\. at \S+Till\.php:\d+\n  DomainException: No paper\. at \S+Till\.php:\d+\n$/', $this->told());
     }
 
     public function testAnApplicationMayHaveItsOwnFormatAndLog(): void
@@ -133,7 +133,7 @@ final class WebTest extends TestCase
         $answer = $site->handle(new ServerRequest('GET', '/'));
 
         self::assertSame([500, ''], [$answer->getStatusCode(), (string) $answer->getBody()]);
-        self::assertMatchesRegularExpression('/\[critical] (\S+DatabaseSettings: DATABASE_DSN must exist)\n  \S+WrongApplication: \1 at \S+:\d+\n$/', $this->told());
+        self::assertMatchesRegularExpression('/\[critical] (\S+DatabaseSettings: DATABASE_DSN must exist) {"request":"' . $answer->getHeaderLine('X-Request-Id') . '"}\n  \S+WrongApplication: \1 at \S+:\d+\n$/', $this->told());
         self::assertSame(200, (new Site(self::app(), new Environment([])))->handle(self::pay(5))->getStatusCode());
     }
 
@@ -151,7 +151,9 @@ final class WebTest extends TestCase
         $log->log(5, 'five');
 
         self::assertMatchesRegularExpression('#\[info] Привет {"a":"б/в","bad":null}\n.*\[log] five\n$#u', $this->told());
-        self::assertInstanceOf(ErrorLog::class, (new App())->start(new Environment([]))->get(LoggerInterface::class));
+
+        (new App())->start(new Environment([]))->get(LoggerInterface::class)->info('no request');
+        self::assertStringEndsWith("[info] no request\n", $this->told());
     }
 
     /** @param null|Closure(Definition): void $more */
