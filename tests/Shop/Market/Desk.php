@@ -12,6 +12,6 @@ final readonly class Desk
     #[Command('close')]
     public function close(Context $context): void
     {
-        $context->nothingChanged();
+        $context->changed('books');
     }
 }

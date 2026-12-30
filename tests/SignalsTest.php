@@ -87,7 +87,7 @@ final class SignalsTest extends TestCase
         $app->console(self::environment(), new MemoryOutput())->run(['console', 'migrate']);
         (new Front($app->http(self::environment()), new Psr17Factory(), ['User' => 'anna']))->run('close');
 
-        self::assertCount(1, $this->heard); // that the command has ended
+        self::assertSame(["megaphone: {$this->books}"], (array) $this->heard);
     }
 
     public function testNobodyIsToldInsideOfATransaction(): void

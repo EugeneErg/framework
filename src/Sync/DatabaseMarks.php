@@ -8,7 +8,6 @@ use EugeneErg\Framework\Database\Row;
 use EugeneErg\PreparerPdo\Connection;
 use EugeneErg\Preparer\Source\Rows;
 use EugeneErg\Sync\Contracts\Marks;
-use EugeneErg\Sync\Reading\Choices;
 use EugeneErg\Sync\Reading\Fingerprint;
 use JsonException;
 use LogicException;
@@ -40,12 +39,10 @@ final readonly class DatabaseMarks implements Marks
 
         $row = new Row($values);
         $kept = json_decode($row->text('records'));
-        $kept = Choices::fields($kept instanceof stdClass ? $kept : throw new LogicException('The column records must hold an object.'));
-        $hashes = new Row($kept);
         $records = [];
 
-        foreach (array_keys($kept) as $id) {
-            $records[$id] = $hashes->text($id);
+        foreach (get_object_vars($kept instanceof stdClass ? $kept : throw new LogicException('The column records must hold an object.')) as $id => $hash) {
+            $records[(string) $id] = (new Row(['records' => $hash]))->text('records');
         }
 
         return new Fingerprint($row->text('scope'), $row->text('root'), $row->text('tail'), $records);
