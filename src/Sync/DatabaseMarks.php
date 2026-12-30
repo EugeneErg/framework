@@ -42,7 +42,8 @@ final readonly class DatabaseMarks implements Marks
         $records = [];
 
         foreach (get_object_vars($kept instanceof stdClass ? $kept : throw new LogicException('The column records must hold an object.')) as $id => $hash) {
-            $records[$id] = (new Row(['records' => $hash]))->text('records');
+            // @infection-ignore-all an id is a type and a key with a space between, so it is never a number
+            $records[(string) $id] = (new Row(['records' => $hash]))->text('records');
         }
 
         return new Fingerprint($row->text('scope'), $row->text('root'), $row->text('tail'), $records);
