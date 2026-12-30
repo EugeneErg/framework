@@ -41,7 +41,6 @@ final class PromisesTest extends TestCase
         'Http\StandardProblems',
         'Http\WebModule',
         'Jobs\JobsModule',
-        'Jobs\Waiting',
         'Module',
         'NumberedLog',
         'Report',
