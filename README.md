@@ -545,7 +545,7 @@ final readonly class PostWorks implements HealthCheck
 }
 ```
 
-Name only that without which the site is of no use: a server that answers 503 may be taken out of work. A store of jobs of your own is asked too, when it implements `Jobs\Waiting`.
+Name only that without which the site is of no use: a server that answers 503 may be taken out of work.
 
 ## The check
 

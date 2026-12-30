@@ -27,7 +27,7 @@ use Random\Randomizer;
  *
  * @internal
  */
-final readonly class DatabaseStore implements Store, Waiting
+final readonly class DatabaseStore implements Store
 {
     /** A deadlock with others is no reason to fail. */
     private const int ATTEMPTS = 5;

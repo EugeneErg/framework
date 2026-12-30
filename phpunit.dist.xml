@@ -27,6 +27,7 @@
         </include>
     </source>
     <php>
+        <ini name="memory_limit" value="512M"/><!-- a mutant that never ends must not eat the memory of the whole machine -->
         <ini name="error_reporting" value="-1"/>
     </php>
 </phpunit>
