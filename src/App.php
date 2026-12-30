@@ -21,7 +21,7 @@ use EugeneErg\Framework\Modules\HealthChecks;
 use EugeneErg\Framework\Modules\ModuleMap;
 use EugeneErg\Framework\Http\Site;
 use EugeneErg\Framework\Http\Watch;
-use Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
+use Laminas\HttpHandlerRunner\Emitter\SapiStreamEmitter;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7Server\ServerRequestCreator;
@@ -78,7 +78,8 @@ final readonly class App
         $factory = new Psr17Factory();
         $request = (new ServerRequestCreator($factory, $factory, $factory, $factory))->fromGlobals();
 
-        (new SapiEmitter())->emit((new Site($this, $environment))->handle($request));
+        // by pieces: a video may be larger than the memory
+        (new SapiStreamEmitter(65_536))->emit((new Site($this, $environment))->handle($request));
     }
 
     /**
